@@ -1,0 +1,612 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>🦋 곤충 잡기</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box;}
+body{font-family:"Noto Sans KR",sans-serif;background:#1a0a2e;overflow:hidden;touch-action:none;user-select:none;}
+#camVideo{position:fixed;inset:0;width:100%;height:100%;object-fit:cover;transform:scaleX(-1);z-index:1;}
+#gameCanvas{position:fixed;inset:0;width:100%;height:100%;z-index:2;pointer-events:none;}
+#ui{position:fixed;inset:0;z-index:5;pointer-events:none;}
+
+/* 도움말 카드 */
+#helpCard{position:fixed;inset:0;z-index:999;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,0.8);}
+#helpCard.hidden{display:none;}
+.help-box{background:linear-gradient(135deg,#1e1e3f,#2d1b4e);border:1px solid rgba(255,255,255,0.2);border-radius:24px;padding:28px;width:min(460px,90vw);color:#fff;text-align:center;}
+.help-box h2{font-size:clamp(22px,5vw,32px);font-weight:900;margin-bottom:6px;}
+.help-box .sub{font-size:clamp(13px,2.5vw,16px);color:rgba(255,255,255,0.6);margin-bottom:18px;}
+.help-steps{display:flex;flex-direction:column;gap:8px;margin-bottom:20px;text-align:left;}
+.help-step{display:flex;align-items:flex-start;gap:10px;background:rgba(255,255,255,0.07);border-radius:10px;padding:9px 12px;}
+.help-step .num{background:#ffd700;color:#333;border-radius:50%;width:22px;height:22px;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:800;flex-shrink:0;margin-top:1px;}
+.help-step .txt{font-size:clamp(12px,2.2vw,15px);line-height:1.5;}
+
+/* 모드 선택 */
+.mode-row{display:flex;gap:10px;margin-bottom:18px;}
+.mode-card{flex:1;border:2px solid rgba(255,255,255,0.2);border-radius:14px;padding:14px 10px;cursor:pointer;transition:all 0.2s;pointer-events:auto;}
+.mode-card:hover{border-color:#ffd700;background:rgba(255,215,0,0.1);}
+.mode-card.selected{border-color:#ffd700;background:rgba(255,215,0,0.15);}
+.mode-card .mode-icon{font-size:28px;margin-bottom:6px;}
+.mode-card .mode-name{font-size:14px;font-weight:700;color:#fff;}
+.mode-card .mode-desc{font-size:11px;color:rgba(255,255,255,0.5);margin-top:3px;}
+#helpStartBtn{width:100%;padding:13px;background:#ffd700;color:#333;border:none;border-radius:50px;font-size:clamp(15px,3vw,19px);font-weight:800;cursor:pointer;pointer-events:auto;transition:transform 0.15s;}
+#helpStartBtn:active{transform:scale(0.96);}
+
+/* 협동 모드 UI */
+#coopUI{display:none;}
+#coopWord{position:fixed;top:16px;left:50%;transform:translateX(-50%);display:flex;gap:8px;z-index:10;pointer-events:none;}
+.letter-slot{width:clamp(40px,7vw,58px);height:clamp(40px,7vw,58px);border-radius:10px;background:rgba(255,255,255,0.12);border:2px solid rgba(255,255,255,0.3);display:flex;align-items:center;justify-content:center;font-size:clamp(18px,3.5vw,28px);font-weight:900;color:#fff;transition:all 0.3s;}
+.letter-slot.filled{background:rgba(255,215,0,0.85);border-color:#ffd700;color:#333;transform:scale(1.1);}
+#coopScore{position:fixed;top:16px;right:16px;background:rgba(0,0,0,0.55);border:2px solid rgba(255,255,255,0.2);border-radius:14px;padding:8px 16px;color:#fff;font-size:clamp(12px,2.5vw,17px);font-weight:700;text-align:center;z-index:10;}
+
+/* 대결 모드 UI */
+#battleUI{display:none;}
+#teamBoards{position:fixed;bottom:0;left:0;right:0;display:flex;height:clamp(90px,15vh,120px);z-index:10;}
+.team-board{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;padding:8px;}
+#boardA{background:rgba(220,38,38,0.75);}
+#boardB{background:rgba(37,99,235,0.75);}
+.team-name{font-size:clamp(13px,2.5vw,18px);font-weight:800;color:#fff;}
+.team-letters{display:flex;gap:5px;flex-wrap:wrap;justify-content:center;}
+.t-slot{width:clamp(32px,5.5vw,46px);height:clamp(32px,5.5vw,46px);border-radius:8px;background:rgba(255,255,255,0.15);border:1.5px solid rgba(255,255,255,0.3);display:flex;align-items:center;justify-content:center;font-size:clamp(14px,2.8vw,22px);font-weight:900;color:#fff;transition:all 0.3s;}
+.t-slot.filled-a{background:rgba(255,120,120,0.85);border-color:#ff6b6b;color:#fff;}
+.t-slot.filled-b{background:rgba(96,165,250,0.85);border-color:#60a5fa;color:#fff;}
+#vsBox{width:clamp(44px,8vw,64px);display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,0.5);font-size:clamp(14px,3vw,20px);font-weight:900;color:rgba(255,255,255,0.7);}
+
+/* 공통 */
+#backToMain{position:fixed;top:12px;left:12px;z-index:99;background:rgba(0,0,0,0.6);border:1.5px solid rgba(255,255,255,0.25);border-radius:50px;color:#fff;font-size:13px;font-weight:700;padding:8px 16px;backdrop-filter:blur(8px);text-decoration:none;}
+#teacherBtn{position:fixed;bottom:clamp(95px,16vh,126px);right:14px;z-index:10;background:rgba(0,0,0,0.5);border:1.5px solid rgba(255,255,255,0.2);border-radius:50px;color:rgba(255,255,255,0.45);font-size:12px;padding:7px 13px;cursor:pointer;pointer-events:auto;}
+#bigMsg{position:fixed;top:40%;left:50%;transform:translate(-50%,-50%);font-size:clamp(44px,14vw,110px);font-weight:900;color:#fff;text-shadow:0 0 30px rgba(255,220,100,0.8);pointer-events:none;z-index:20;opacity:0;transition:opacity 0.25s;text-align:center;line-height:1.1;}
+#bigMsg.show{opacity:1;}
+#camStatus{position:fixed;bottom:clamp(95px,16vh,126px);left:50%;transform:translateX(-50%);color:rgba(255,255,255,0.4);font-size:12px;z-index:10;pointer-events:none;}
+
+/* 승리 화면 */
+#winScreen{position:fixed;inset:0;background:rgba(0,0,0,0.85);display:none;flex-direction:column;align-items:center;justify-content:center;gap:20px;z-index:50;}
+#winScreen.show{display:flex;}
+#winTitle{font-size:clamp(32px,9vw,72px);font-weight:900;color:#ffd700;text-align:center;}
+#winSub{font-size:clamp(16px,3.5vw,26px);color:#fff;text-align:center;line-height:1.6;}
+#winAgain{padding:13px 40px;background:#ffd700;color:#333;border:none;border-radius:50px;font-size:clamp(15px,3vw,20px);font-weight:800;cursor:pointer;pointer-events:auto;}
+
+/* 선생님 모달 */
+#teacherModal{position:fixed;inset:0;background:rgba(0,0,0,0.88);display:none;align-items:center;justify-content:center;z-index:100;}
+#teacherModal.show{display:flex;}
+#teacherPanel{background:#1a1a2e;border:1px solid rgba(255,255,255,0.15);border-radius:20px;padding:24px;width:min(420px,92vw);color:#fff;max-height:88vh;overflow-y:auto;}
+#teacherPanel h2{font-size:17px;margin-bottom:14px;color:#ffd700;}
+.t-label{font-size:13px;color:rgba(255,255,255,0.55);margin-bottom:6px;}
+.t-input{width:100%;padding:9px 13px;border:1px solid rgba(255,255,255,0.2);border-radius:10px;background:rgba(255,255,255,0.07);color:#fff;font-size:15px;margin-bottom:12px;}
+.t-input::placeholder{color:rgba(255,255,255,0.3);}
+.word-list{display:flex;flex-wrap:wrap;gap:7px;margin-bottom:14px;}
+.word-tag{background:rgba(255,215,0,0.15);border:1px solid rgba(255,215,0,0.4);border-radius:20px;padding:4px 11px;font-size:13px;color:#ffd700;display:flex;align-items:center;gap:5px;}
+.word-tag .del{color:rgba(255,100,100,0.8);cursor:pointer;font-weight:700;font-size:16px;}
+.t-btns{display:flex;gap:10px;}
+.t-btn{flex:1;padding:10px;border-radius:10px;border:none;font-size:14px;font-weight:700;cursor:pointer;}
+.t-btn.add{background:#ffd700;color:#333;}
+.t-btn.close{background:rgba(255,255,255,0.12);color:#fff;}
+#pwScreen{display:flex;flex-direction:column;gap:12px;}
+#pwInput{width:100%;padding:10px;border:1px solid rgba(255,255,255,0.2);border-radius:10px;background:rgba(255,255,255,0.07);color:#fff;font-size:20px;text-align:center;letter-spacing:5px;}
+#pwBtn{width:100%;padding:10px;background:#ffd700;color:#333;border:none;border-radius:10px;font-size:15px;font-weight:700;cursor:pointer;}
+#pwError{color:#f87171;font-size:12px;text-align:center;display:none;}
+</style>
+</head>
+<body>
+<video id="camVideo" autoplay playsinline muted></video>
+<canvas id="gameCanvas"></canvas>
+<a id="backToMain" href="../index.html">← 메인</a>
+<div id="camStatus">카메라 연결 중...</div>
+
+<!-- 도움말 + 모드 선택 -->
+<div id="helpCard">
+  <div class="help-box">
+    <h2>🦋 곤충 잡기</h2>
+    <div class="sub">날아다니는 곤충을 잡아 글자를 모아요!</div>
+    <div class="help-steps">
+      <div class="help-step"><div class="num">1</div><div class="txt">곤충들이 글자를 들고 화면을 날아다녀요 🦋🐝🐛</div></div>
+      <div class="help-step"><div class="num">2</div><div class="txt">손이나 몸으로 곤충에 <b>직접 닿으면</b> 글자를 잡아요!</div></div>
+      <div class="help-step"><div class="num">3</div><div class="txt"><b>협동</b>: 다 같이 힘을 모아 단어 완성!<br><b>대결</b>: A팀 vs B팀, 누가 먼저 단어 완성하나!</div></div>
+    </div>
+    <div class="mode-row">
+      <div class="mode-card selected" id="modeCoopCard" onclick="selectMode('coop')">
+        <div class="mode-icon">🤝</div>
+        <div class="mode-name">협동 모드</div>
+        <div class="mode-desc">다 같이 완성!</div>
+      </div>
+      <div class="mode-card" id="modeBattleCard" onclick="selectMode('battle')">
+        <div class="mode-icon">⚔️</div>
+        <div class="mode-name">대결 모드</div>
+        <div class="mode-desc">A팀 vs B팀</div>
+      </div>
+    </div>
+    <button id="helpStartBtn" onclick="startGame()">시작하기 ▶</button>
+  </div>
+</div>
+
+<!-- 협동 UI -->
+<div id="coopUI">
+  <div id="coopWord"></div>
+  <div id="coopScore">🦋 0</div>
+</div>
+
+<!-- 대결 UI -->
+<div id="battleUI">
+  <div id="teamBoards">
+    <div class="team-board" id="boardA">
+      <div class="team-name">🔴 A팀</div>
+      <div class="team-letters" id="lettersA"></div>
+    </div>
+    <div id="vsBox">VS</div>
+    <div class="team-board" id="boardB">
+      <div class="team-name">🔵 B팀</div>
+      <div class="team-letters" id="lettersB"></div>
+    </div>
+  </div>
+</div>
+
+<div id="bigMsg"></div>
+<button id="teacherBtn" onclick="openTeacher()">🔐 선생님</button>
+
+<!-- 승리 화면 -->
+<div id="winScreen">
+  <div id="winTitle">🎉 완성!</div>
+  <div id="winSub"></div>
+  <button id="winAgain" onclick="resetGame()">다시 하기!</button>
+</div>
+
+<!-- 선생님 모달 -->
+<div id="teacherModal">
+  <div id="teacherPanel">
+    <h2>🔐 선생님 모드</h2>
+    <div id="pwScreen">
+      <div class="t-label">비밀번호</div>
+      <input id="pwInput" type="password" placeholder="••••" maxlength="4">
+      <div id="pwError">비밀번호가 틀렸어요</div>
+      <button id="pwBtn" onclick="checkPw()">확인</button>
+    </div>
+    <div id="settingsScreen" style="display:none">
+      <div class="t-label">단어 추가</div>
+      <input class="t-input" id="wordInput" placeholder="예: 나비, 사과, 하늘... (최대 5글자)" maxlength="5">
+      <div class="t-label">등록된 단어</div>
+      <div class="word-list" id="wordList"></div>
+      <div class="t-btns">
+        <button class="t-btn add" onclick="addWord()">추가</button>
+        <button class="t-btn close" onclick="closeTeacher()">닫기</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const PW = localStorage.getItem('mainPw') || '1234';
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+const video = document.getElementById('camVideo');
+const mCanvas = document.createElement('canvas');
+const mCtx = mCanvas.getContext('2d', {willReadFrequently: true});
+mCanvas.width = 80; mCanvas.height = 60;
+
+let W, H;
+function resize() { W = canvas.width = window.innerWidth; H = canvas.height = window.innerHeight; }
+resize(); window.addEventListener('resize', resize);
+
+// ── 곤충 종류 ──
+const INSECTS = [
+  {emoji:'🦋', name:'나비', speed:1.2, wobble:0.03},
+  {emoji:'🐝', name:'꿀벌', speed:1.8, wobble:0.05},
+  {emoji:'🐛', name:'애벌레', speed:0.8, wobble:0.02},
+  {emoji:'🦗', name:'귀뚜라미', speed:2.0, wobble:0.06},
+  {emoji:'🐞', name:'무당벌레', speed:1.0, wobble:0.04},
+  {emoji:'🦟', name:'모기', speed:2.2, wobble:0.08},
+  {emoji:'🪲', name:'딱정벌레', speed:0.9, wobble:0.03},
+  {emoji:'🦎', name:'도마뱀', speed:1.5, wobble:0.04},
+];
+
+// ── 단어 목록 ──
+const DEFAULT_WORDS = ['나비','사과','하늘','구름','바다','꽃잎','토끼','강아지','무지개','딸기','수박','기차','봄바람','도토리','눈사람'];
+let words = JSON.parse(localStorage.getItem('insectWords') || 'null') || [...DEFAULT_WORDS];
+
+let gameMode = 'coop'; // 'coop' | 'battle'
+let gameActive = false;
+let insects = [];
+let particles = [];
+let cameraReady = false;
+let prevFrame = null;
+let score = 0;
+
+// 협동 모드
+let coopWord = '';
+let coopCollected = [];
+
+// 대결 모드
+let battleWord = '';
+let teamACollected = [];
+let teamBCollected = [];
+let currentTurn = 'A'; // 어느 팀이 잡는 차례인지 (화면 반반)
+
+function selectMode(m) {
+  gameMode = m;
+  document.getElementById('modeCoopCard').classList.toggle('selected', m === 'coop');
+  document.getElementById('modeBattleCard').classList.toggle('selected', m === 'battle');
+}
+
+function getRandomWord() {
+  return words[Math.floor(Math.random() * words.length)];
+}
+
+function startGame() {
+  document.getElementById('helpCard').classList.add('hidden');
+  gameActive = true;
+  score = 0;
+  insects = [];
+  particles = [];
+  prevFrame = null;
+
+  if (gameMode === 'coop') {
+    document.getElementById('coopUI').style.display = 'block';
+    document.getElementById('battleUI').style.display = 'none';
+    startCoopRound();
+  } else {
+    document.getElementById('coopUI').style.display = 'none';
+    document.getElementById('battleUI').style.display = 'block';
+    startBattleRound();
+  }
+  spawnInsects();
+}
+
+function startCoopRound() {
+  coopWord = getRandomWord();
+  coopCollected = new Array(coopWord.length).fill(false);
+  updateCoopUI();
+}
+
+function startBattleRound() {
+  battleWord = getRandomWord();
+  teamACollected = new Array(battleWord.length).fill(false);
+  teamBCollected = new Array(battleWord.length).fill(false);
+  updateBattleUI();
+}
+
+function updateCoopUI() {
+  document.getElementById('coopWord').innerHTML = coopWord.split('').map((ch, i) =>
+    `<div class="letter-slot ${coopCollected[i] ? 'filled' : ''}">${coopCollected[i] ? ch : '?'}</div>`
+  ).join('');
+  document.getElementById('coopScore').textContent = '🦋 ' + score;
+}
+
+function updateBattleUI() {
+  document.getElementById('lettersA').innerHTML = battleWord.split('').map((ch, i) =>
+    `<div class="t-slot ${teamACollected[i] ? 'filled-a' : ''}">${teamACollected[i] ? ch : '?'}</div>`
+  ).join('');
+  document.getElementById('lettersB').innerHTML = battleWord.split('').map((ch, i) =>
+    `<div class="t-slot ${teamBCollected[i] ? 'filled-b' : ''}">${teamBCollected[i] ? ch : '?'}</div>`
+  ).join('');
+}
+
+// ── 곤충 생성 ──
+function spawnInsects() {
+  const word = gameMode === 'coop' ? coopWord : battleWord;
+  const letters = word.split('');
+  // 글자 곤충 + 빈 곤충
+  const total = Math.max(12, letters.length * 4);
+  // 아직 못 잡은 글자만 스폰
+  const needed = [];
+  if (gameMode === 'coop') {
+    letters.forEach((l, i) => { if (!coopCollected[i]) needed.push({l, i}); });
+  } else {
+    letters.forEach((l, i) => {
+      if (!teamACollected[i]) needed.push({l, i, team: 'shared'});
+    });
+  }
+
+  for (let k = 0; k < total; k++) {
+    const hasLetter = k < needed.length;
+    const info = hasLetter ? needed[k % needed.length] : null;
+    const ins = INSECTS[Math.floor(Math.random() * INSECTS.length)];
+    const side = Math.floor(Math.random() * 4);
+    let x, y, vx, vy;
+    const spd = ins.speed * (1 + Math.random() * 0.8);
+    if (side === 0) { x = Math.random() * W; y = -40; vx = (Math.random()-0.5)*spd; vy = spd; }
+    else if (side === 1) { x = W+40; y = Math.random() * H; vx = -spd; vy = (Math.random()-0.5)*spd; }
+    else if (side === 2) { x = Math.random() * W; y = H+40; vx = (Math.random()-0.5)*spd; vy = -spd; }
+    else { x = -40; y = Math.random() * H; vx = spd; vy = (Math.random()-0.5)*spd; }
+
+    insects.push({
+      x, y, vx, vy,
+      emoji: ins.emoji,
+      wobble: Math.random() * Math.PI * 2,
+      wobbleSpeed: ins.wobble + Math.random() * 0.02,
+      wobbleAmp: 15 + Math.random() * 20,
+      size: 36 + Math.random() * 16,
+      letter: info ? info.l : null,
+      letterIdx: info ? info.i : null,
+      caught: false,
+      catchAnim: 0,
+      id: Math.random(),
+    });
+  }
+}
+
+function catchInsect(ins, team) {
+  if (ins.caught) return;
+  ins.caught = true;
+  score++;
+  spawnParticles(ins.x, ins.y, ins.letter ? '#ffd700' : '#a8e6cf');
+
+  if (ins.letter !== null) {
+    if (gameMode === 'coop') {
+      if (!coopCollected[ins.letterIdx]) {
+        coopCollected[ins.letterIdx] = true;
+        updateCoopUI();
+        spawnParticles(ins.x, ins.y, '#ffd700', 20);
+        if (coopCollected.every(Boolean)) {
+          setTimeout(() => showWin('coop', ''), 500);
+        }
+      }
+    } else {
+      const arr = team === 'A' ? teamACollected : teamBCollected;
+      if (!arr[ins.letterIdx]) {
+        arr[ins.letterIdx] = true;
+        updateBattleUI();
+        spawnParticles(ins.x, ins.y, team === 'A' ? '#fca5a5' : '#93c5fd', 20);
+        if (arr.every(Boolean)) {
+          setTimeout(() => showWin('battle', team), 500);
+        }
+      }
+    }
+  }
+
+  // 잡힌 곤충 수가 줄면 보충
+  const alive = insects.filter(i => !i.caught).length;
+  if (alive < 8) spawnInsects();
+}
+
+function showWin(mode, team) {
+  gameActive = false;
+  document.getElementById('winScreen').classList.add('show');
+  if (mode === 'coop') {
+    document.getElementById('winTitle').textContent = '🎉 완성!';
+    document.getElementById('winSub').textContent = `"${coopWord}" 완성! 모두 대단해요!`;
+  } else {
+    document.getElementById('winTitle').textContent = team === 'A' ? '🔴 A팀 승리!' : '🔵 B팀 승리!';
+    document.getElementById('winSub').textContent = `"${battleWord}" 를 먼저 완성했어요!`;
+  }
+  for (let i = 0; i < 60; i++) {
+    setTimeout(() => spawnParticles(Math.random()*W, H*0.3, ['#ffd700','#ff9eb5','#7fffb0','#87ceeb'][Math.floor(Math.random()*4)], 3), i * 40);
+  }
+}
+
+function resetGame() {
+  document.getElementById('winScreen').classList.remove('show');
+  insects = []; particles = []; score = 0; prevFrame = null;
+  gameActive = true;
+  if (gameMode === 'coop') startCoopRound();
+  else startBattleRound();
+  spawnInsects();
+}
+
+// ── 파티클 ──
+function spawnParticles(x, y, color, count = 10) {
+  for (let i = 0; i < count; i++) {
+    const a = Math.random() * Math.PI * 2, s = 2 + Math.random() * 5;
+    particles.push({ x, y, vx: Math.cos(a)*s, vy: Math.sin(a)*s - 2, life: 1, decay: 0.025+Math.random()*0.02, size: 4+Math.random()*6, color });
+  }
+}
+
+// ── 모션 감지 ──
+let motionCooldown = 0;
+function detectMotion() {
+  if (!cameraReady || video.readyState < 2) return [];
+  mCtx.drawImage(video, 0, 0, 80, 60);
+  const cur = mCtx.getImageData(0, 0, 80, 60).data;
+  if (!prevFrame) { prevFrame = new Uint8ClampedArray(cur); return []; }
+  const hits = [];
+  for (let i = 0; i < cur.length; i += 4) {
+    const d = Math.abs(cur[i]-prevFrame[i]) + Math.abs(cur[i+1]-prevFrame[i+1]) + Math.abs(cur[i+2]-prevFrame[i+2]);
+    if (d > 90) {
+      const px = (i/4) % 80, py = Math.floor((i/4) / 80);
+      hits.push({ x: (1 - px/80) * W, y: (py/60) * H });
+    }
+  }
+  prevFrame = new Uint8ClampedArray(cur);
+  return hits;
+}
+
+// ── 그리기 ──
+function drawInsect(ins) {
+  if (ins.caught) return;
+  ctx.save();
+  const wx = Math.sin(ins.wobble) * ins.wobbleAmp;
+  const wy = Math.cos(ins.wobble * 0.7) * (ins.wobbleAmp * 0.4);
+  ctx.translate(ins.x + wx, ins.y + wy);
+
+  // 그림자
+  ctx.globalAlpha = 0.2;
+  ctx.fillStyle = '#000';
+  ctx.beginPath();
+  ctx.ellipse(2, ins.size * 0.5, ins.size * 0.4, ins.size * 0.15, 0, 0, Math.PI*2);
+  ctx.fill();
+  ctx.globalAlpha = 1;
+
+  // 곤충 이모지
+  ctx.font = `${ins.size}px serif`;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(ins.emoji, 0, 0);
+
+  // 글자 배지
+  if (ins.letter) {
+    const badgeR = ins.size * 0.38;
+    ctx.fillStyle = '#ffd700';
+    ctx.beginPath();
+    ctx.arc(ins.size * 0.3, -ins.size * 0.35, badgeR, 0, Math.PI*2);
+    ctx.fill();
+    ctx.strokeStyle = '#fff';
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+    ctx.fillStyle = '#333';
+    ctx.font = `bold ${badgeR * 1.2}px "Noto Sans KR", sans-serif`;
+    ctx.fillText(ins.letter, ins.size * 0.3, -ins.size * 0.35);
+  }
+  ctx.restore();
+}
+
+// 대결 모드 팀 영역 표시
+function drawTeamZones() {
+  if (gameMode !== 'battle' || !gameActive) return;
+  ctx.save();
+  ctx.globalAlpha = 0.06;
+  ctx.fillStyle = '#ef4444';
+  ctx.fillRect(0, 0, W/2, H);
+  ctx.fillStyle = '#3b82f6';
+  ctx.fillRect(W/2, 0, W/2, H);
+  ctx.globalAlpha = 0.3;
+  ctx.strokeStyle = '#fff';
+  ctx.lineWidth = 2;
+  ctx.setLineDash([10, 8]);
+  ctx.beginPath();
+  ctx.moveTo(W/2, 0);
+  ctx.lineTo(W/2, H - 120);
+  ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.restore();
+}
+
+function loop() {
+  ctx.clearRect(0, 0, W, H);
+  if (!gameActive) { requestAnimationFrame(loop); return; }
+
+  drawTeamZones();
+
+  if (motionCooldown > 0) motionCooldown--;
+  const hits = motionCooldown === 0 ? detectMotion() : [];
+
+  insects.forEach(ins => {
+    if (ins.caught) return;
+    ins.x += ins.vx;
+    ins.y += ins.vy;
+    ins.wobble += ins.wobbleSpeed;
+
+    // 화면 밖 나가면 반대편으로
+    if (ins.x < -60) ins.x = W + 50;
+    else if (ins.x > W + 60) ins.x = -50;
+    if (ins.y < -60) ins.y = H + 50;
+    else if (ins.y > H + 60) ins.y = -50;
+
+    // 방향 살짝 변경
+    if (Math.random() < 0.005) { ins.vx += (Math.random()-0.5) * 0.4; ins.vy += (Math.random()-0.5) * 0.4; }
+    const spd = Math.sqrt(ins.vx**2 + ins.vy**2);
+    const maxSpd = INSECTS.find(i=>i.emoji===ins.emoji)?.speed * 2 || 3;
+    if (spd > maxSpd) { ins.vx *= maxSpd/spd; ins.vy *= maxSpd/spd; }
+
+    // 모션 충돌
+    const wx = Math.sin(ins.wobble) * ins.wobbleAmp;
+    const wy = Math.cos(ins.wobble * 0.7) * (ins.wobbleAmp * 0.4);
+    const cx = ins.x + wx, cy = ins.y + wy;
+    for (const h of hits) {
+      if ((h.x-cx)**2 + (h.y-cy)**2 < (ins.size*1.2)**2) {
+        const team = gameMode === 'battle' ? (h.x < W/2 ? 'A' : 'B') : 'A';
+        catchInsect(ins, team);
+        motionCooldown = 8;
+        break;
+      }
+    }
+    drawInsect(ins);
+  });
+
+  particles = particles.filter(p => p.life > 0);
+  particles.forEach(p => {
+    p.x += p.vx; p.y += p.vy; p.vy += 0.12; p.life -= p.decay;
+    ctx.save(); ctx.globalAlpha = p.life; ctx.fillStyle = p.color;
+    ctx.beginPath(); ctx.arc(p.x, p.y, p.size, 0, Math.PI*2); ctx.fill();
+    ctx.restore();
+  });
+
+  requestAnimationFrame(loop);
+}
+
+// 터치/클릭
+canvas.style.pointerEvents = 'auto';
+canvas.addEventListener('click', e => {
+  if (!gameActive) return;
+  const rect = canvas.getBoundingClientRect();
+  const cx = (e.clientX - rect.left) * (W / rect.width);
+  const cy = (e.clientY - rect.top) * (H / rect.height);
+  checkClick(cx, cy);
+});
+canvas.addEventListener('touchstart', e => {
+  if (!gameActive) return;
+  e.preventDefault();
+  const rect = canvas.getBoundingClientRect();
+  Array.from(e.touches).forEach(t => {
+    checkClick((t.clientX-rect.left)*(W/rect.width), (t.clientY-rect.top)*(H/rect.height));
+  });
+}, {passive: false});
+
+function checkClick(cx, cy) {
+  for (const ins of insects) {
+    if (ins.caught) continue;
+    const wx = Math.sin(ins.wobble) * ins.wobbleAmp;
+    const wy = Math.cos(ins.wobble * 0.7) * (ins.wobbleAmp * 0.4);
+    const dx = cx - (ins.x + wx), dy = cy - (ins.y + wy);
+    if (dx*dx + dy*dy < (ins.size * 1.3)**2) {
+      const team = gameMode === 'battle' ? (cx < W/2 ? 'A' : 'B') : 'A';
+      catchInsect(ins, team);
+      return;
+    }
+  }
+}
+
+// 카메라
+navigator.mediaDevices.getUserMedia({video:{facingMode:'user',width:{ideal:1280},height:{ideal:720}}})
+  .then(stream => {
+    video.srcObject = stream;
+    video.play();
+    video.onloadedmetadata = () => {
+      cameraReady = true;
+      document.getElementById('camStatus').textContent = '✓ 움직임 감지 활성화';
+      setTimeout(() => document.getElementById('camStatus').style.opacity = '0', 2500);
+    };
+  })
+  .catch(() => {
+    document.getElementById('camStatus').textContent = '터치로 곤충을 잡아요 👆';
+    setTimeout(() => document.getElementById('camStatus').style.opacity = '0', 3000);
+  });
+
+// 선생님
+function openTeacher() {
+  document.getElementById('teacherModal').classList.add('show');
+  document.getElementById('pwScreen').style.display = 'flex';
+  document.getElementById('settingsScreen').style.display = 'none';
+  document.getElementById('pwInput').value = '';
+  document.getElementById('pwError').style.display = 'none';
+}
+function checkPw() {
+  if (document.getElementById('pwInput').value === PW) {
+    document.getElementById('pwScreen').style.display = 'none';
+    document.getElementById('settingsScreen').style.display = 'block';
+    renderWordList();
+  } else document.getElementById('pwError').style.display = 'block';
+}
+document.getElementById('pwInput').addEventListener('keydown', e => { if(e.key==='Enter') checkPw(); });
+function closeTeacher() { document.getElementById('teacherModal').classList.remove('show'); }
+function renderWordList() {
+  document.getElementById('wordList').innerHTML = words.map((w,i) =>
+    `<div class="word-tag">${w} <span class="del" onclick="removeWord(${i})">×</span></div>`
+  ).join('');
+}
+function addWord() {
+  const w = document.getElementById('wordInput').value.trim();
+  if (!w) return;
+  words.push(w);
+  localStorage.setItem('insectWords', JSON.stringify(words));
+  document.getElementById('wordInput').value = '';
+  renderWordList();
+}
+function removeWord(i) {
+  words.splice(i, 1);
+  localStorage.setItem('insectWords', JSON.stringify(words));
+  renderWordList();
+}
+
+loop();
+</script>
+</body>
+</html>

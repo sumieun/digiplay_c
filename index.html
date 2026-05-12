@@ -1,0 +1,288 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>카메라 놀이터</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;700;900&display=swap');
+*{margin:0;padding:0;box-sizing:border-box;}
+body{
+  font-family:'Noto Sans KR',sans-serif;
+  min-height:100vh;overflow:hidden;
+  background:#1a0a2e;
+  display:flex;flex-direction:column;
+  align-items:center;justify-content:center;
+}
+#bgCanvas{position:fixed;inset:0;pointer-events:none;z-index:0;}
+#header{position:relative;z-index:10;text-align:center;margin-bottom:clamp(16px,3vh,32px);}
+#appTitle{font-size:clamp(24px,6vw,52px);font-weight:900;color:#fff;text-shadow:0 0 30px rgba(255,255,255,0.3);cursor:pointer;transition:transform 0.2s;letter-spacing:-0.5px;}
+#appTitle:hover{transform:scale(1.03);}
+#appSubtitle{font-size:clamp(12px,2.5vw,18px);color:rgba(255,255,255,0.5);margin-top:4px;font-weight:400;}
+#editTitleBtn{background:none;border:none;color:rgba(255,255,255,0.3);font-size:14px;cursor:pointer;margin-left:8px;transition:color 0.2s;}
+#editTitleBtn:hover{color:rgba(255,255,255,0.7);}
+#menuGrid{
+  position:relative;z-index:10;
+  display:flex;flex-direction:column;
+  align-items:center;
+  gap:clamp(12px,3vw,28px);
+  max-width:900px;padding:0 20px;
+}
+.menu-row{
+  display:flex;justify-content:center;
+  gap:clamp(12px,3vw,28px);
+}
+.game-btn{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;cursor:pointer;transition:transform 0.25s cubic-bezier(0.34,1.56,0.64,1);text-decoration:none;}
+.game-btn:hover{transform:scale(1.08);}
+.game-btn:active{transform:scale(0.95);}
+.circle{
+  width:clamp(100px,18vw,150px);height:clamp(100px,18vw,150px);
+  border-radius:50%;display:flex;flex-direction:column;
+  align-items:center;justify-content:center;gap:4px;
+  border:3px solid rgba(255,255,255,0.2);
+  box-shadow:0 8px 32px rgba(0,0,0,0.4),inset 0 1px 0 rgba(255,255,255,0.2);
+  position:relative;overflow:hidden;transition:box-shadow 0.3s;
+}
+.circle::before{content:'';position:absolute;inset:0;border-radius:50%;background:radial-gradient(circle at 35% 30%,rgba(255,255,255,0.25),transparent 60%);}
+.game-btn:hover .circle{box-shadow:0 12px 40px rgba(0,0,0,0.5),inset 0 1px 0 rgba(255,255,255,0.3);}
+.circle-emoji{font-size:clamp(32px,6vw,52px);line-height:1;position:relative;z-index:1;}
+.circle-name{font-size:clamp(11px,2vw,15px);font-weight:700;color:#fff;text-align:center;position:relative;z-index:1;text-shadow:0 1px 4px rgba(0,0,0,0.4);line-height:1.2;padding:0 6px;}
+.color-balloon{background:linear-gradient(135deg,#f06292,#e91e63,#ad1457);}
+.color-freeze{background:linear-gradient(135deg,#4fc3f7,#0288d1,#01579b);}
+.color-color{background:linear-gradient(135deg,#aed581,#7cb342,#558b2f);}
+.color-action{background:linear-gradient(135deg,#ffb74d,#f57c00,#e65100);}
+.color-bg{background:linear-gradient(135deg,#ce93d8,#8e24aa,#4a148c);}
+.game-label{font-size:clamp(10px,2vw,14px);color:rgba(255,255,255,0.65);text-align:center;font-weight:400;max-width:clamp(90px,16vw,140px);line-height:1.3;}
+.game-btn.disabled{opacity:0.3;pointer-events:none;}
+#footer{position:relative;z-index:10;margin-top:clamp(16px,3vh,32px);display:flex;align-items:center;gap:12px;}
+#copyright{
+  position:fixed;bottom:10px;left:50%;transform:translateX(-50%);
+  color:rgba(255,255,255,0.25);font-size:11px;
+  z-index:10;pointer-events:none;white-space:nowrap;
+  font-weight:400;letter-spacing:0.5px;
+}
+#teacherFooterBtn{background:rgba(255,255,255,0.08);border:1px solid rgba(255,255,255,0.15);border-radius:50px;color:rgba(255,255,255,0.4);font-size:13px;padding:8px 18px;cursor:pointer;transition:all 0.2s;}
+#teacherFooterBtn:hover{background:rgba(255,255,255,0.15);color:rgba(255,255,255,0.7);}
+#titleModal{position:fixed;inset:0;background:rgba(0,0,0,0.8);display:none;align-items:center;justify-content:center;z-index:100;}
+#titleModal.show{display:flex;}
+#titlePanel{background:#1e1e3f;border:1px solid rgba(255,255,255,0.15);border-radius:20px;padding:28px;width:min(380px,88vw);color:#fff;}
+#titlePanel h3{font-size:18px;margin-bottom:16px;color:#ffd700;}
+.t-label{font-size:13px;color:rgba(255,255,255,0.5);margin-bottom:6px;}
+.t-input{width:100%;padding:10px 14px;border:1px solid rgba(255,255,255,0.2);border-radius:10px;background:rgba(255,255,255,0.07);color:#fff;font-size:16px;margin-bottom:14px;}
+.t-input::placeholder{color:rgba(255,255,255,0.3);}
+.t-btns{display:flex;gap:10px;}
+.t-btn{flex:1;padding:11px;border-radius:10px;border:none;font-size:15px;font-weight:700;cursor:pointer;}
+.t-btn.save{background:#ffd700;color:#333;}
+.t-btn.cancel{background:rgba(255,255,255,0.1);color:#fff;}
+#teacherModal{position:fixed;inset:0;background:rgba(0,0,0,0.85);display:none;align-items:center;justify-content:center;z-index:100;}
+#teacherModal.show{display:flex;}
+#teacherPanel{background:#1e1e3f;border:1px solid rgba(255,255,255,0.15);border-radius:20px;padding:26px;width:min(400px,88vw);color:#fff;max-height:88vh;overflow-y:auto;}
+#teacherPanel h3{font-size:17px;margin-bottom:16px;color:#ffd700;}
+#pwScreen{display:flex;flex-direction:column;gap:12px;}
+#pwInput{width:100%;padding:10px;border:1px solid rgba(255,255,255,0.2);border-radius:10px;background:rgba(255,255,255,0.07);color:#fff;font-size:22px;text-align:center;letter-spacing:6px;}
+#pwBtn{width:100%;padding:11px;background:#ffd700;color:#333;border:none;border-radius:10px;font-size:16px;font-weight:700;cursor:pointer;}
+#pwError{color:#f87171;font-size:12px;text-align:center;display:none;}
+#settingsScreen{display:none;flex-direction:column;gap:10px;}
+.setting-item{display:flex;align-items:center;justify-content:space-between;background:rgba(255,255,255,0.06);border-radius:10px;padding:10px 14px;}
+.s-name{color:#fff;font-weight:600;font-size:14px;}
+.toggle-switch{width:44px;height:24px;border-radius:12px;background:#555;cursor:pointer;position:relative;transition:background 0.2s;flex-shrink:0;}
+.toggle-switch.on{background:#4ade80;}
+.toggle-switch::after{content:'';position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:#fff;transition:left 0.2s;}
+.toggle-switch.on::after{left:23px;}
+@keyframes float{0%,100%{transform:translateY(0);}50%{transform:translateY(-10px);}}
+.menu-row:nth-child(1) .game-btn:nth-child(1){animation:float 3.2s ease-in-out infinite;}
+.menu-row:nth-child(1) .game-btn:nth-child(2){animation:float 3.8s ease-in-out infinite 0.4s;}
+.menu-row:nth-child(1) .game-btn:nth-child(3){animation:float 3.5s ease-in-out infinite 0.8s;}
+.menu-row:nth-child(2) .game-btn:nth-child(1){animation:float 4.0s ease-in-out infinite 0.2s;}
+.menu-row:nth-child(2) .game-btn:nth-child(2){animation:float 3.3s ease-in-out infinite 0.6s;}
+</style>
+</head>
+<body>
+<canvas id="bgCanvas"></canvas>
+<div id="header">
+  <div>
+    <span id="appTitle">📷 카메라 놀이터</span>
+    <button id="editTitleBtn" onclick="openTitleEdit()">✏️</button>
+  </div>
+  <div id="appSubtitle">카메라로 즐기는 신나는 놀이!</div>
+</div>
+<div id="menuGrid">
+  <!-- 상단 3개 -->
+  <div class="menu-row">
+    <a class="game-btn" id="btn-balloon" href="balloon/index.html">
+      <div class="circle color-balloon">
+        <div class="circle-emoji">🦋</div>
+        <div class="circle-name">곤충<br>잡기</div>
+      </div>
+      <div class="game-label">날아다니는 곤충 잡아<br>단어를 완성해요!</div>
+    </a>
+    <a class="game-btn" id="btn-freeze" href="freeze/index.html">
+      <div class="circle color-freeze">
+        <div class="circle-emoji">🧊</div>
+        <div class="circle-name">얼음 땡</div>
+      </div>
+      <div class="game-label">음악이 멈추면<br>얼음처럼 멈춰요!</div>
+    </a>
+    <a class="game-btn" id="btn-color" href="color/index.html">
+      <div class="circle color-color">
+        <div class="circle-emoji">🌈</div>
+        <div class="circle-name">색깔 찾기<br>미션</div>
+      </div>
+      <div class="game-label">그 색깔을 찾아서<br>카메라에 보여줘요!</div>
+    </a>
+  </div>
+  <!-- 하단 2개 -->
+  <div class="menu-row">
+    <a class="game-btn" id="btn-action" href="action/index.html">
+      <div class="circle color-action">
+        <div class="circle-emoji">🃏</div>
+        <div class="circle-name">동작 카드<br>대결</div>
+      </div>
+      <div class="game-label">카드를 뽑아<br>동작을 따라해요!</div>
+    </a>
+    <a class="game-btn" id="btn-background" href="background/index.html">
+      <div class="circle color-bg">
+        <div class="circle-emoji">🎭</div>
+        <div class="circle-name">배경 합성<br>역할놀이</div>
+      </div>
+      <div class="game-label">신나는 배경 속으로<br>쏙 들어가요!</div>
+    </a>
+  </div>
+</div>
+<div id="footer">
+  <button id="teacherFooterBtn" onclick="openTeacher()">🔐 선생님 설정</button>
+</div>
+<div id="copyright">© 2026 Dev.eun · 유아 카메라 놀이터</div>
+
+<!-- 이름 편집 -->
+<div id="titleModal">
+  <div id="titlePanel">
+    <h3>✏️ 앱 이름 설정</h3>
+    <div class="t-label">앱 이름</div>
+    <input class="t-input" id="titleInput" placeholder="예: ○○반 카메라 놀이터" maxlength="20">
+    <div class="t-label">한 줄 소개</div>
+    <input class="t-input" id="subtitleInput" placeholder="예: 카메라로 즐기는 신나는 놀이!" maxlength="30">
+    <div class="t-btns">
+      <button class="t-btn cancel" onclick="closeTitleEdit()">취소</button>
+      <button class="t-btn save" onclick="saveTitle()">저장</button>
+    </div>
+  </div>
+</div>
+
+<!-- 선생님 모달 -->
+<div id="teacherModal">
+  <div id="teacherPanel">
+    <h3>🔐 선생님 설정</h3>
+    <div id="pwScreen">
+      <div class="t-label">비밀번호 (기본: 1234)</div>
+      <input id="pwInput" type="password" placeholder="••••" maxlength="4">
+      <div id="pwError">비밀번호가 틀렸어요</div>
+      <button id="pwBtn" onclick="checkPw()">확인</button>
+    </div>
+    <div id="settingsScreen">
+      <div class="t-label">놀이 켜기/끄기</div>
+      <div id="gameToggles"></div>
+      <div class="t-label" style="margin-top:8px;">비밀번호 변경</div>
+      <input class="t-input" id="newPwInput" placeholder="새 비밀번호 (숫자 4자리)" maxlength="4" type="password">
+      <div class="t-btns">
+        <button class="t-btn cancel" onclick="closeTeacher()">닫기</button>
+        <button class="t-btn save" onclick="savePw()">저장</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const GAMES={
+  balloon:{name:'풍선 터뜨리기',emoji:'🎈'},
+  freeze:{name:'얼음 땡',emoji:'🧊'},
+  color:{name:'색깔 찾기 미션',emoji:'🌈'},
+  action:{name:'동작 카드 대결',emoji:'🃏'},
+  background:{name:'배경 합성 역할놀이',emoji:'🎭'},
+};
+let PW=localStorage.getItem('mainPw')||'1234';
+let settings=JSON.parse(localStorage.getItem('mainSettings')||'{}');
+let titleData=JSON.parse(localStorage.getItem('mainTitle')||'{"title":"📷 카메라 놀이터","subtitle":"카메라로 즐기는 신나는 놀이!"}');
+
+function applyTitle(){
+  document.getElementById('appTitle').textContent=titleData.title;
+  document.getElementById('appSubtitle').textContent=titleData.subtitle;
+  document.title=titleData.title;
+}
+applyTitle();
+
+// 비활성화 적용
+Object.keys(GAMES).forEach(id=>{
+  if(settings[id]===false) document.getElementById('btn-'+id).classList.add('disabled');
+});
+
+// 배경 파티클
+const bgCanvas=document.getElementById('bgCanvas');
+const bgCtx=bgCanvas.getContext('2d');
+let particles=[];
+function resizeBg(){bgCanvas.width=window.innerWidth;bgCanvas.height=window.innerHeight;}
+resizeBg();window.addEventListener('resize',resizeBg);
+const COLORS=['#f06292','#4fc3f7','#aed581','#ffb74d','#ce93d8','#ffd700','#80deea'];
+for(let i=0;i<60;i++){particles.push({x:Math.random()*window.innerWidth,y:Math.random()*window.innerHeight,r:2+Math.random()*4,color:COLORS[Math.floor(Math.random()*COLORS.length)],vx:(Math.random()-0.5)*0.4,vy:(Math.random()-0.5)*0.4,opacity:0.2+Math.random()*0.4,pulse:Math.random()*Math.PI*2});}
+function bgLoop(){
+  bgCtx.clearRect(0,0,bgCanvas.width,bgCanvas.height);
+  particles.forEach(p=>{
+    p.x+=p.vx;p.y+=p.vy;p.pulse+=0.02;
+    if(p.x<0)p.x=bgCanvas.width;if(p.x>bgCanvas.width)p.x=0;
+    if(p.y<0)p.y=bgCanvas.height;if(p.y>bgCanvas.height)p.y=0;
+    bgCtx.save();bgCtx.globalAlpha=p.opacity*(0.7+0.3*Math.sin(p.pulse));
+    bgCtx.fillStyle=p.color;bgCtx.beginPath();bgCtx.arc(p.x,p.y,p.r,0,Math.PI*2);bgCtx.fill();bgCtx.restore();
+  });requestAnimationFrame(bgLoop);
+}bgLoop();
+
+function openTitleEdit(){
+  document.getElementById('titleInput').value=titleData.title;
+  document.getElementById('subtitleInput').value=titleData.subtitle;
+  document.getElementById('titleModal').classList.add('show');
+}
+function closeTitleEdit(){document.getElementById('titleModal').classList.remove('show');}
+function saveTitle(){
+  titleData.title=document.getElementById('titleInput').value.trim()||'📷 카메라 놀이터';
+  titleData.subtitle=document.getElementById('subtitleInput').value.trim()||'';
+  localStorage.setItem('mainTitle',JSON.stringify(titleData));
+  applyTitle();closeTitleEdit();
+}
+
+function openTeacher(){
+  document.getElementById('teacherModal').classList.add('show');
+  document.getElementById('pwScreen').style.display='flex';
+  document.getElementById('settingsScreen').style.display='none';
+  document.getElementById('pwInput').value='';
+  document.getElementById('pwError').style.display='none';
+}
+function checkPw(){
+  if(document.getElementById('pwInput').value===PW){
+    document.getElementById('pwScreen').style.display='none';
+    document.getElementById('settingsScreen').style.display='flex';
+    renderToggles();
+  }else{document.getElementById('pwError').style.display='block';}
+}
+document.getElementById('pwInput').addEventListener('keydown',e=>{if(e.key==='Enter')checkPw();});
+function closeTeacher(){document.getElementById('teacherModal').classList.remove('show');}
+function savePw(){
+  const np=document.getElementById('newPwInput').value.trim();
+  if(np.length===4&&/^\d+$/.test(np)){PW=np;localStorage.setItem('mainPw',PW);alert('비밀번호가 변경됐어요!');}
+  else if(np.length>0){alert('숫자 4자리로 입력해주세요');return;}
+  closeTeacher();
+}
+function renderToggles(){
+  document.getElementById('gameToggles').innerHTML=Object.entries(GAMES).map(([id,g])=>{
+    const on=settings[id]!==false;
+    return`<div class="setting-item"><div class="s-name">${g.emoji} ${g.name}</div><div class="toggle-switch ${on?'on':''}" onclick="toggleGame('${id}',this)"></div></div>`;
+  }).join('');
+}
+function toggleGame(id,el){
+  settings[id]=settings[id]===false?true:false;
+  el.classList.toggle('on',settings[id]!==false);
+  localStorage.setItem('mainSettings',JSON.stringify(settings));
+  const btn=document.getElementById('btn-'+id);
+  btn.classList.toggle('disabled',settings[id]===false);
+}
+</script>
+</body>
+</html>

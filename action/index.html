@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>🃏 동작 카드 대결</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box;}
+body{font-family:'Noto Sans KR',sans-serif;background:#1a0a2e;overflow:hidden;user-select:none;height:100vh;width:100vw;}
+#bg{position:fixed;inset:0;background:linear-gradient(135deg,#1a0a2e 0%,#0d1b4b 50%,#1a0a2e 100%);}
+#backToMain{position:fixed;top:14px;left:14px;z-index:999;background:rgba(0,0,0,0.6);border:1.5px solid rgba(255,255,255,0.25);border-radius:50px;color:#fff;font-size:13px;font-weight:700;padding:8px 18px;backdrop-filter:blur(8px);text-decoration:none;display:inline-block;}
+#scoreboard{position:fixed;top:0;left:0;right:0;display:flex;align-items:stretch;height:clamp(70px,12vh,100px);z-index:20;}
+.team-score{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;transition:background 0.3s;}
+#teamA{background:rgba(239,68,68,0.85);}
+#teamB{background:rgba(59,130,246,0.85);}
+#teamA.active{background:rgba(239,68,68,1);box-shadow:inset 0 -4px 0 rgba(255,255,255,0.4);}
+#teamB.active{background:rgba(59,130,246,1);box-shadow:inset 0 -4px 0 rgba(255,255,255,0.4);}
+.team-label{font-size:clamp(12px,2.5vw,18px);font-weight:700;color:rgba(255,255,255,0.8);}
+.team-pts{font-size:clamp(28px,6vw,52px);font-weight:900;color:#fff;line-height:1;}
+.turn-badge{font-size:clamp(9px,1.8vw,13px);font-weight:700;background:rgba(255,255,255,0.25);border-radius:20px;padding:2px 10px;color:#fff;opacity:0;transition:opacity 0.3s;}
+.turn-badge.show{opacity:1;}
+#vsBox{width:clamp(50px,10vw,80px);display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,0.4);font-size:clamp(14px,3vw,22px);font-weight:900;color:rgba(255,255,255,0.7);flex-shrink:0;}
+#main{position:fixed;top:clamp(70px,12vh,100px);left:0;right:0;bottom:clamp(70px,12vh,100px);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:clamp(12px,3vh,24px);}
+#cardWrap{perspective:1000px;width:clamp(200px,38vw,320px);height:clamp(260px,42vw,400px);cursor:pointer;}
+#card{width:100%;height:100%;position:relative;transform-style:preserve-3d;transition:transform 0.05s linear;}
+.card-face{position:absolute;inset:0;border-radius:24px;backface-visibility:hidden;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;}
+#cardBack{background:linear-gradient(135deg,#4c1d95,#7c3aed);border:3px solid rgba(255,255,255,0.2);}
+#cardBack .card-pattern{font-size:clamp(48px,10vw,80px);opacity:0.4;}
+#cardBack .card-tap{font-size:clamp(14px,2.5vw,18px);font-weight:700;color:rgba(255,255,255,0.6);}
+#cardFront{transform:rotateY(180deg);border:3px solid rgba(255,255,255,0.3);padding:20px;}
+#cardEmoji{font-size:clamp(52px,12vw,96px);line-height:1;}
+#cardAction{font-size:clamp(20px,4.5vw,36px);font-weight:900;color:#fff;text-align:center;line-height:1.2;}
+#cardDesc{font-size:clamp(12px,2.2vw,17px);color:rgba(255,255,255,0.75);text-align:center;line-height:1.4;}
+#spinMsg{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;border-radius:22px;background:rgba(0,0,0,0.15);font-size:clamp(16px,3vw,22px);font-weight:800;color:#fff;opacity:0;pointer-events:none;transition:opacity 0.2s;}
+#judgeRow{display:flex;gap:clamp(12px,3vw,24px);opacity:0;pointer-events:none;transition:opacity 0.3s;}
+#judgeRow.show{opacity:1;pointer-events:auto;}
+.judge-btn{padding:clamp(12px,2.5vh,18px) clamp(24px,5vw,48px);border:none;border-radius:50px;font-size:clamp(18px,3.5vw,28px);font-weight:900;cursor:pointer;transition:transform 0.15s;}
+.judge-btn:active{transform:scale(0.92);}
+#btnOk{background:#4ade80;color:#14532d;}
+#btnFail{background:#f87171;color:#7f1d1d;}
+#nextBtn{padding:clamp(10px,2vh,14px) clamp(28px,6vw,52px);border:2px solid rgba(255,255,255,0.3);border-radius:50px;background:rgba(255,255,255,0.1);color:#fff;font-size:clamp(14px,2.5vw,20px);font-weight:700;cursor:pointer;opacity:0;pointer-events:none;transition:all 0.2s;}
+#nextBtn.show{opacity:1;pointer-events:auto;}
+#turnLabel{font-size:clamp(16px,3.5vw,26px);font-weight:800;color:#fff;text-align:center;opacity:0;transition:opacity 0.3s;}
+#turnLabel.show{opacity:1;}
+#startScreen{position:fixed;inset:0;z-index:50;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:clamp(16px,3vh,28px);background:rgba(0,0,0,0.6);transition:opacity 0.4s;}
+#startScreen.hidden{opacity:0;pointer-events:none;}
+#startTitle{font-size:clamp(28px,7vw,56px);font-weight:900;color:#fff;text-align:center;line-height:1.2;}
+#startTitle span{display:block;font-size:clamp(14px,2.5vw,22px);font-weight:400;color:rgba(255,255,255,0.6);margin-top:8px;}
+#bigStartBtn{width:clamp(150px,28vw,220px);height:clamp(150px,28vw,220px);border-radius:50%;border:3px solid rgba(255,255,255,0.3);cursor:pointer;background:linear-gradient(135deg,#7c3aed,#4c1d95);font-size:clamp(16px,3vw,22px);font-weight:900;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;transition:transform 0.15s;box-shadow:0 0 40px rgba(124,58,237,0.5);}
+#bigStartBtn:active{transform:scale(0.93);}
+#resultScreen{position:fixed;inset:0;z-index:60;display:none;flex-direction:column;align-items:center;justify-content:center;gap:clamp(16px,3vh,28px);background:rgba(0,0,10,0.9);}
+#resultScreen.show{display:flex;}
+#resultTitle{font-size:clamp(30px,8vw,64px);font-weight:900;color:#ffd700;text-align:center;}
+#resultSub{font-size:clamp(16px,3.5vw,28px);color:#fff;text-align:center;line-height:1.7;}
+#resultAgain{padding:clamp(12px,2vh,16px) clamp(32px,6vw,56px);background:#ffd700;color:#333;border:none;border-radius:50px;font-size:clamp(16px,3vw,22px);font-weight:800;cursor:pointer;}
+#teacherBtn{position:fixed;bottom:14px;right:14px;background:rgba(0,0,0,0.4);border:1px solid rgba(255,255,255,0.2);border-radius:50px;color:rgba(255,255,255,0.4);font-size:12px;padding:7px 14px;cursor:pointer;z-index:30;}
+#teacherModal{position:fixed;inset:0;background:rgba(0,0,0,0.88);display:none;align-items:center;justify-content:center;z-index:70;}
+#teacherModal.show{display:flex;}
+#teacherPanel{background:#1a1a2e;border:1px solid rgba(255,255,255,0.15);border-radius:20px;padding:24px;width:min(440px,92vw);color:#fff;max-height:88vh;overflow-y:auto;}
+#teacherPanel h2{font-size:18px;margin-bottom:16px;color:#ffd700;}
+.t-label{font-size:13px;color:rgba(255,255,255,0.55);margin-bottom:6px;}
+#cardGrid{display:flex;flex-direction:column;gap:8px;margin-bottom:14px;max-height:240px;overflow-y:auto;}
+.card-row{display:flex;align-items:center;gap:10px;background:rgba(255,255,255,0.06);border-radius:10px;padding:8px 12px;}
+.card-row-emoji{font-size:22px;flex-shrink:0;}
+.card-row-text{flex:1;font-size:14px;}
+.card-row-desc{font-size:12px;color:rgba(255,255,255,0.5);}
+.card-del{color:rgba(255,100,100,0.8);cursor:pointer;font-size:18px;font-weight:700;flex-shrink:0;}
+#addRow{display:flex;gap:8px;margin-bottom:14px;flex-wrap:wrap;}
+#newEmoji{width:54px;padding:8px;border:1px solid rgba(255,255,255,0.2);border-radius:8px;background:rgba(255,255,255,0.07);color:#fff;font-size:20px;text-align:center;}
+#newAction{flex:1;min-width:100px;padding:8px 12px;border:1px solid rgba(255,255,255,0.2);border-radius:8px;background:rgba(255,255,255,0.07);color:#fff;font-size:14px;}
+#newDesc{flex:1;min-width:100px;padding:8px 12px;border:1px solid rgba(255,255,255,0.2);border-radius:8px;background:rgba(255,255,255,0.07);color:#fff;font-size:13px;}
+#newAction::placeholder,#newDesc::placeholder,#newEmoji::placeholder{color:rgba(255,255,255,0.3);}
+#addCardBtn{padding:8px 16px;background:#ffd700;color:#333;border:none;border-radius:8px;font-weight:700;cursor:pointer;font-size:14px;}
+.t-btns{display:flex;gap:10px;}
+.t-btn{flex:1;padding:11px;border-radius:10px;border:none;font-size:15px;font-weight:700;cursor:pointer;}
+.t-btn.close{background:rgba(255,255,255,0.12);color:#fff;}
+#roundSetting{display:flex;align-items:center;gap:12px;margin-bottom:16px;}
+#roundSlider{flex:1;}
+#roundVal{color:#ffd700;font-weight:700;min-width:44px;}
+#pwScreen{display:flex;flex-direction:column;gap:14px;}
+#pwInput{width:100%;padding:10px;border:1px solid rgba(255,255,255,0.2);border-radius:10px;background:rgba(255,255,255,0.07);color:#fff;font-size:22px;text-align:center;letter-spacing:6px;}
+#pwBtn{width:100%;padding:11px;background:#ffd700;color:#333;border:none;border-radius:10px;font-size:16px;font-weight:700;cursor:pointer;}
+#pwError{color:#f87171;font-size:13px;text-align:center;display:none;}
+#fxCanvas{position:fixed;inset:0;pointer-events:none;z-index:25;}
+
+<style>
+#helpCard{position:fixed;inset:0;z-index:100;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,0.75);}
+#helpCard.hidden{display:none;}
+.help-box{background:linear-gradient(135deg,#1e1e3f,#2d1b4e);border:1px solid rgba(255,255,255,0.2);border-radius:24px;padding:32px;width:min(440px,88vw);color:#fff;text-align:center;}
+.help-box h2{font-size:clamp(22px,5vw,32px);font-weight:900;margin-bottom:8px;}
+.help-box .sub{font-size:clamp(13px,2.5vw,17px);color:rgba(255,255,255,0.6);margin-bottom:20px;}
+.help-steps{display:flex;flex-direction:column;gap:10px;margin-bottom:24px;text-align:left;}
+.help-step{display:flex;align-items:flex-start;gap:12px;background:rgba(255,255,255,0.07);border-radius:12px;padding:10px 14px;}
+.help-step .num{background:#ffd700;color:#333;border-radius:50%;width:24px;height:24px;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:800;flex-shrink:0;margin-top:1px;}
+.help-step .txt{font-size:clamp(13px,2.5vw,16px);line-height:1.5;}
+#helpStartBtn{width:100%;padding:14px;background:#ffd700;color:#333;border:none;border-radius:50px;font-size:clamp(16px,3vw,20px);font-weight:800;cursor:pointer;transition:transform 0.15s;}
+#helpStartBtn:active{transform:scale(0.96);}
+</style>
+</style>
+</head>
+<body>
+<div id="bg"></div>
+
+<div id="helpCard">
+  <div class="help-box">
+    <h2>🃏 동작 카드 대결</h2>
+    <div class="sub">A팀 vs B팀! 동작 카드를 뽑아 따라해요!</div>
+    <div class="help-steps">
+      <div class="help-step"><div class="num">1</div><div class="txt">🔴 A팀과 🔵 B팀으로 나눠요</div></div>
+      <div class="help-step"><div class="num">2</div><div class="txt">해당 팀이 카드를 <b>터치해서</b> 동작을 뽑아요</div></div>
+      <div class="help-step"><div class="num">3</div><div class="txt">팀 전체가 카드에 나온 동작을 따라해요 🤸</div></div>
+      <div class="help-step"><div class="num">4</div><div class="txt">선생님이 ✅ 성공 / ❌ 실패 판정을 해요</div></div>
+    </div>
+    <button id="helpStartBtn" onclick="document.getElementById('helpCard').classList.add('hidden');document.getElementById('startScreen').classList.remove('hidden');">시작하기 ▶</button>
+  </div>
+</div>
+
+<canvas id="fxCanvas"></canvas>
+<a id="backToMain" href="../index.html">← 메인</a>
+<div id="scoreboard">
+  <div class="team-score" id="teamA"><div class="team-label">🔴 A팀</div><div class="team-pts" id="scoreA">0</div><div class="turn-badge" id="badgeA">내 차례!</div></div>
+  <div id="vsBox">VS</div>
+  <div class="team-score" id="teamB"><div class="team-label">🔵 B팀</div><div class="team-pts" id="scoreB">0</div><div class="turn-badge" id="badgeB">내 차례!</div></div>
+</div>
+<div id="main">
+  <div id="turnLabel">🔴 A팀 차례!</div>
+  <div id="cardWrap" onclick="onCardClick()">
+    <div id="card">
+      <div class="card-face" id="cardBack"><div class="card-pattern">🃏</div><div class="card-tap">터치해서 카드 뽑기!</div></div>
+      <div class="card-face" id="cardFront"><div id="cardEmoji">🤸</div><div id="cardAction">동작 이름</div><div id="cardDesc">설명</div></div>
+      <div id="spinMsg">🎴 카드 고르는 중...</div>
+    </div>
+  </div>
+  <div id="judgeRow">
+    <button class="judge-btn" id="btnOk" onclick="judge(true)">✅ 성공!</button>
+    <button class="judge-btn" id="btnFail" onclick="judge(false)">❌ 실패</button>
+  </div>
+  <button id="nextBtn" onclick="nextTurn()">다음 팀 ▶</button>
+</div>
+<div id="startScreen">
+  <div id="startTitle">🃏 동작 카드 대결<span>카드를 뽑아 동작을 따라해요!</span></div>
+  <button id="bigStartBtn" onclick="startGame()"><span style="font-size:clamp(36px,7vw,56px)">🎴</span><span>게임 시작!</span></button>
+</div>
+<div id="resultScreen">
+  <div id="resultTitle">🏆 게임 끝!</div>
+  <div id="resultSub"></div>
+  <button id="resultAgain" onclick="resetGame()">다시 하기!</button>
+</div>
+<button id="teacherBtn" onclick="openTeacher()">🔐 선생님</button>
+<div id="teacherModal">
+  <div id="teacherPanel">
+    <h2>🔐 선생님 모드</h2>
+    <div id="pwScreen">
+      <div class="t-label">비밀번호</div>
+      <input id="pwInput" type="password" placeholder="••••" maxlength="4">
+      <div id="pwError">비밀번호가 틀렸어요</div>
+      <button id="pwBtn" onclick="checkPw()">확인</button>
+    </div>
+    <div id="settingsScreen" style="display:none">
+      <div class="t-label">라운드 수</div>
+      <div id="roundSetting"><input type="range" id="roundSlider" min="3" max="20" value="6" step="1"><span id="roundVal">6라운드</span></div>
+      <div class="t-label">동작 카드 목록</div>
+      <div id="cardGrid"></div>
+      <div class="t-label">카드 추가</div>
+      <div id="addRow">
+        <input id="newEmoji" placeholder="🤸" maxlength="2">
+        <input id="newAction" placeholder="동작 이름">
+        <input id="newDesc" placeholder="설명">
+        <button id="addCardBtn" onclick="addCard()">추가</button>
+      </div>
+      <div class="t-btns"><button class="t-btn close" onclick="closeTeacher()">닫기</button></div>
+    </div>
+  </div>
+</div>
+<script>
+const PW=localStorage.getItem('mainPw')||'1234';
+const DEFAULT_CARDS=[
+  {emoji:'🦅',action:'독수리처럼!',desc:'날개를 활짝 펴고 한 발로 서봐요'},
+  {emoji:'🐸',action:'개구리처럼!',desc:'쭈그려 앉았다 점프!'},
+  {emoji:'🐻',action:'곰처럼!',desc:'네 발로 기어가봐요'},
+  {emoji:'🌳',action:'나무처럼!',desc:'한 발로 서서 팔을 위로!'},
+  {emoji:'🐍',action:'뱀처럼!',desc:'배로 바닥을 기어봐요'},
+  {emoji:'🦘',action:'캥거루처럼!',desc:'두 발 모아 폴짝폴짝!'},
+  {emoji:'🙌',action:'만세!',desc:'두 손을 높이 들어요'},
+  {emoji:'🧘',action:'명상 자세!',desc:'가부좌로 앉아 눈을 감아요'},
+  {emoji:'💃',action:'춤춰봐요!',desc:'5초 동안 신나게 춤!'},
+  {emoji:'🤸',action:'옆으로 구르기!',desc:'바닥에서 옆으로 굴러봐요'},
+  {emoji:'🦒',action:'기린처럼!',desc:'까치발로 서서 목을 길게!'},
+  {emoji:'🐧',action:'펭귄처럼!',desc:'뒤뚱뒤뚱 걸어봐요'},
+  {emoji:'🦁',action:'사자처럼!',desc:'크게 소리지르며 앞발을 들어요!'},
+  {emoji:'🐘',action:'코끼리처럼!',desc:'코를 길게 늘어뜨리고 느리게 걸어요'},
+  {emoji:'🦋',action:'나비처럼!',desc:'팔을 날개처럼 펄럭이며 사뿐사뿐'},
+  {emoji:'🐊',action:'악어처럼!',desc:'배를 바닥에 붙이고 기어가요'},
+  {emoji:'🦀',action:'게처럼!',desc:'옆으로 옆으로 걸어봐요!'},
+  {emoji:'🐬',action:'돌고래처럼!',desc:'폴짝 점프하며 빙그르 돌아요'},
+  {emoji:'🦩',action:'플라밍고처럼!',desc:'한 발로 서서 5초 버텨요!'},
+  {emoji:'🐢',action:'거북이처럼!',desc:'아주 천천히 네 발로 기어요'},
+  {emoji:'🐺',action:'늑대처럼!',desc:'하울링! 하늘 향해 크게 울어봐요'},
+  {emoji:'🦊',action:'여우처럼!',desc:'살금살금 발소리 없이 걸어요'},
+  {emoji:'🐒',action:'원숭이처럼!',desc:'팔을 늘어뜨리고 뒤뚱뒤뚱'},
+  {emoji:'🦜',action:'앵무새처럼!',desc:'선생님 말을 그대로 따라해요!'},
+  {emoji:'🐿️',action:'다람쥐처럼!',desc:'볼에 도토리 넣은 것처럼 볼 부풀리기'},
+  {emoji:'🤲',action:'손 흔들기!',desc:'양손을 크게 흔들어요'},
+  {emoji:'🏃',action:'제자리 달리기!',desc:'10초 동안 빠르게 달려요'},
+  {emoji:'🧗',action:'등산하듯!',desc:'무릎 높이 들며 산 오르는 흉내'},
+  {emoji:'🏊',action:'수영하듯!',desc:'팔을 저으며 수영 흉내'},
+  {emoji:'⛷️',action:'스키 타듯!',desc:'무릎 굽혀 슬로프 내려가는 자세'},
+  {emoji:'🚴',action:'자전거 타듯!',desc:'누워서 다리로 자전거 페달 흉내'},
+  {emoji:'🎻',action:'바이올린 연주!',desc:'멋지게 바이올린 켜는 흉내'},
+  {emoji:'🥁',action:'드럼 치듯!',desc:'신나게 드럼 치는 흉내'},
+  {emoji:'📸',action:'사진 찍는 포즈!',desc:'멋진 포즈 5초 유지!'},
+  {emoji:'👑',action:'왕처럼!',desc:'등 꼿꼿이 세우고 왕 걸음마'},
+  {emoji:'🧙',action:'마법사처럼!',desc:'지팡이 휘두르며 주문 외워요'},
+  {emoji:'🦸',action:'슈퍼히어로!',desc:'망토 펼치고 하늘 나는 자세'},
+  {emoji:'🤖',action:'로봇처럼!',desc:'딱딱하게 로봇 걸음마'},
+  {emoji:'👻',action:'귀신처럼!',desc:'으스스하게 천천히 다가와요'},
+  {emoji:'🌊',action:'파도처럼!',desc:'몸을 물결처럼 흔들어요'},
+  {emoji:'🌪️',action:'바람처럼!',desc:'빙글빙글 제자리 돌기 3번!'},
+  {emoji:'⭐',action:'별처럼 반짝!',desc:'팔다리 벌려 별 모양 만들기'},
+];
+let cards=JSON.parse(localStorage.getItem('actionCards')||'null')||[...DEFAULT_CARDS];
+let maxRounds=parseInt(localStorage.getItem('actionRounds')||'6');
+let scoreA=0,scoreB=0,currentTeam='A',roundCount=0,gameActive=false,cardState='idle',currentCard=null,particles=[];
+const fx=document.getElementById('fxCanvas');
+const fxCtx=fx.getContext('2d');
+function resizeFx(){fx.width=window.innerWidth;fx.height=window.innerHeight;}
+resizeFx();window.addEventListener('resize',resizeFx);
+document.getElementById('roundSlider').addEventListener('input',function(){maxRounds=parseInt(this.value);document.getElementById('roundVal').textContent=maxRounds+'라운드';localStorage.setItem('actionRounds',maxRounds);});
+function startGame(){scoreA=0;scoreB=0;roundCount=0;currentTeam='A';gameActive=true;cardState='idle';document.getElementById('startScreen').classList.add('hidden');updateScoreboard();updateTurnLabel();resetCardVisual();document.getElementById('turnLabel').classList.add('show');}
+function resetCardVisual(){document.getElementById('card').style.transform='rotateY(0deg)';document.getElementById('judgeRow').classList.remove('show');document.getElementById('nextBtn').classList.remove('show');document.getElementById('spinMsg').style.opacity='0';cardState='idle';}
+function updateScoreboard(){document.getElementById('scoreA').textContent=scoreA;document.getElementById('scoreB').textContent=scoreB;document.getElementById('teamA').classList.toggle('active',currentTeam==='A');document.getElementById('teamB').classList.toggle('active',currentTeam==='B');document.getElementById('badgeA').classList.toggle('show',currentTeam==='A');document.getElementById('badgeB').classList.toggle('show',currentTeam==='B');}
+function updateTurnLabel(){const el=document.getElementById('turnLabel');el.textContent=currentTeam==='A'?'🔴 A팀 차례!':'🔵 B팀 차례!';el.style.color=currentTeam==='A'?'#fca5a5':'#93c5fd';}
+function onCardClick(){if(!gameActive)return;if(cardState==='idle')startSpin();}
+function startSpin(){cardState='spinning';document.getElementById('spinMsg').style.opacity='1';const shuffleCount=8+Math.floor(Math.random()*6);let count=0;const cols=['#7c3aed','#db2777','#0891b2','#059669','#d97706','#dc2626'];const interval=setInterval(()=>{const c=cards[Math.floor(Math.random()*cards.length)];document.getElementById('cardEmoji').textContent=c.emoji;document.getElementById('cardAction').textContent=c.action;document.getElementById('cardDesc').textContent=c.desc;document.getElementById('cardFront').style.background=`linear-gradient(135deg,${cols[count%cols.length]},${cols[(count+2)%cols.length]})`;document.getElementById('card').style.transform=count%2===0?'rotateY(12deg) rotateZ(3deg)':'rotateY(-8deg) rotateZ(-2deg)';count++;if(count>=shuffleCount){clearInterval(interval);currentCard=c;finishSpin();}},120);}
+function finishSpin(){document.getElementById('spinMsg').style.opacity='0';document.getElementById('card').style.transform='rotateY(180deg)';cardState='open';setTimeout(()=>document.getElementById('judgeRow').classList.add('show'),600);}
+function judge(success){if(cardState!=='open')return;cardState='judged';document.getElementById('judgeRow').classList.remove('show');if(success){if(currentTeam==='A')scoreA++;else scoreB++;updateScoreboard();spawnParticles(currentTeam==='A'?'#f87171':'#60a5fa');}const card=document.getElementById('cardFront');const orig=card.style.background;card.style.background=success?'linear-gradient(135deg,#15803d,#4ade80)':'linear-gradient(135deg,#991b1b,#f87171)';document.getElementById('cardDesc').textContent=success?'🎉 성공!':'😅 다음엔 잘 할 수 있어요!';setTimeout(()=>{card.style.background=orig;},900);roundCount++;if(roundCount>=maxRounds)setTimeout(showResult,1000);else document.getElementById('nextBtn').classList.add('show');}
+function nextTurn(){currentTeam=currentTeam==='A'?'B':'A';updateScoreboard();updateTurnLabel();resetCardVisual();}
+function showResult(){gameActive=false;let title='🏆 게임 끝!';let sub='';if(scoreA>scoreB){title='🔴 A팀 승리!';sub=`A팀 <b style="color:#fca5a5">${scoreA}</b>점 vs B팀 <b style="color:#93c5fd">${scoreB}</b>점`;}else if(scoreB>scoreA){title='🔵 B팀 승리!';sub=`A팀 <b style="color:#fca5a5">${scoreA}</b>점 vs B팀 <b style="color:#93c5fd">${scoreB}</b>점`;}else{title='🤝 무승부!';sub=`A팀 <b style="color:#fca5a5">${scoreA}</b>점 vs B팀 <b style="color:#93c5fd">${scoreB}</b>점<br>둘 다 최고예요!`;}document.getElementById('resultTitle').textContent=title;document.getElementById('resultSub').innerHTML=sub+`<br><span style="font-size:0.8em;color:rgba(255,255,255,0.6)">${maxRounds}라운드 완료</span>`;document.getElementById('resultScreen').classList.add('show');for(let i=0;i<80;i++)setTimeout(()=>spawnParticles(['#ffd700','#f87171','#60a5fa','#4ade80'][Math.floor(Math.random()*4)]),i*40);}
+function resetGame(){document.getElementById('resultScreen').classList.remove('show');document.getElementById('startScreen').classList.remove('hidden');document.getElementById('turnLabel').classList.remove('show');resetCardVisual();scoreA=0;scoreB=0;roundCount=0;currentTeam='A';gameActive=false;document.getElementById('scoreA').textContent='0';document.getElementById('scoreB').textContent='0';document.getElementById('badgeA').classList.remove('show');document.getElementById('badgeB').classList.remove('show');document.getElementById('teamA').classList.remove('active');document.getElementById('teamB').classList.remove('active');}
+function spawnParticles(color){const x=fx.width/2,y=fx.height/2;for(let i=0;i<30;i++){const a=Math.random()*Math.PI*2,s=5+Math.random()*8;particles.push({x,y,vx:Math.cos(a)*s,vy:Math.sin(a)*s-3,life:1,decay:0.02+Math.random()*0.015,size:5+Math.random()*8,color});}}
+function fxLoop(){fxCtx.clearRect(0,0,fx.width,fx.height);particles=particles.filter(p=>p.life>0);particles.forEach(p=>{p.x+=p.vx;p.y+=p.vy;p.vy+=0.2;p.life-=p.decay;fxCtx.save();fxCtx.globalAlpha=p.life;fxCtx.fillStyle=p.color;fxCtx.beginPath();fxCtx.arc(p.x,p.y,p.size,0,Math.PI*2);fxCtx.fill();fxCtx.restore();});requestAnimationFrame(fxLoop);}
+fxLoop();
+function openTeacher(){document.getElementById('teacherModal').classList.add('show');document.getElementById('pwScreen').style.display='flex';document.getElementById('settingsScreen').style.display='none';document.getElementById('pwInput').value='';document.getElementById('pwError').style.display='none';}
+function checkPw(){if(document.getElementById('pwInput').value===PW){document.getElementById('pwScreen').style.display='none';document.getElementById('settingsScreen').style.display='block';document.getElementById('roundSlider').value=maxRounds;document.getElementById('roundVal').textContent=maxRounds+'라운드';renderCardGrid();}else document.getElementById('pwError').style.display='block';}
+document.getElementById('pwInput').addEventListener('keydown',e=>{if(e.key==='Enter')checkPw();});
+function closeTeacher(){document.getElementById('teacherModal').classList.remove('show');}
+function renderCardGrid(){document.getElementById('cardGrid').innerHTML=cards.map((c,i)=>`<div class="card-row"><div class="card-row-emoji">${c.emoji}</div><div style="flex:1"><div class="card-row-text">${c.action}</div><div class="card-row-desc">${c.desc}</div></div><span class="card-del" onclick="removeCard(${i})">×</span></div>`).join('');}
+function addCard(){const emoji=document.getElementById('newEmoji').value.trim()||'🎯';const action=document.getElementById('newAction').value.trim();const desc=document.getElementById('newDesc').value.trim();if(!action)return;cards.push({emoji,action,desc});localStorage.setItem('actionCards',JSON.stringify(cards));document.getElementById('newEmoji').value='';document.getElementById('newAction').value='';document.getElementById('newDesc').value='';renderCardGrid();}
+function removeCard(i){cards.splice(i,1);localStorage.setItem('actionCards',JSON.stringify(cards));renderCardGrid();}
+</script>
+</body>
+</html>

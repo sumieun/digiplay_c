@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>🌈 색깔 찾기 미션</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box;}
+body{font-family:"Noto Sans KR",sans-serif;background:#111;overflow:hidden;user-select:none;}
+#camVideo{position:fixed;inset:0;width:100%;height:100%;object-fit:cover;transform:scaleX(-1);z-index:1;}
+#gameCanvas{position:fixed;inset:0;width:100%;height:100%;z-index:2;pointer-events:none;}
+#motionCanvas{display:none;}
+#backToMain{position:fixed;top:12px;left:12px;z-index:99;background:rgba(0,0,0,0.6);border:1.5px solid rgba(255,255,255,0.25);border-radius:50px;color:#fff;font-size:13px;font-weight:700;padding:8px 18px;backdrop-filter:blur(8px);text-decoration:none;display:inline-block;}
+#startScreen{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:24px;background:rgba(0,0,0,0.6);z-index:40;transition:opacity 0.4s;}
+#startScreen.hidden{opacity:0;pointer-events:none;}
+#startTitle{font-size:clamp(28px,7vw,56px);font-weight:900;color:#fff;text-align:center;line-height:1.2;}
+#startTitle span{display:block;font-size:clamp(16px,3vw,24px);font-weight:400;color:rgba(255,255,255,0.6);margin-top:8px;}
+#bigStartBtn{width:clamp(160px,30vw,240px);height:clamp(160px,30vw,240px);border-radius:50%;border:none;cursor:pointer;background:conic-gradient(#ff6b6b,#ffa94d,#ffd43b,#69db7c,#4dabf7,#cc5de8,#ff6b6b);font-size:clamp(16px,3.5vw,24px);font-weight:900;color:#fff;transition:transform 0.15s;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;}
+#bigStartBtn:active{transform:scale(0.93);}
+#bigStartBtnIcon{font-size:clamp(36px,7vw,56px);}
+#missionBox{position:fixed;top:0;left:0;right:0;display:flex;align-items:center;justify-content:center;padding:14px 20px;gap:14px;background:linear-gradient(to bottom,rgba(0,0,0,0.75),transparent);z-index:20;opacity:0;transition:opacity 0.4s;}
+#missionBox.show{opacity:1;}
+#missionLabel{font-size:clamp(14px,3vw,22px);font-weight:700;color:rgba(255,255,255,0.9);white-space:nowrap;margin-left:90px;}
+#colorSwatch{width:clamp(40px,7vw,65px);height:clamp(40px,7vw,65px);border-radius:50%;border:3px solid #fff;box-shadow:0 0 20px rgba(255,255,255,0.4);flex-shrink:0;}
+#colorName{font-size:clamp(22px,5.5vw,48px);font-weight:900;color:#fff;white-space:nowrap;text-shadow:0 2px 8px rgba(0,0,0,0.5);}
+#progressBar{
+  position:fixed;top:0;left:0;right:0;height:12px;
+  background:linear-gradient(to right,#4ade80,#ffd700,#f87171);
+  transform-origin:left;z-index:20;opacity:0;
+  transition:transform 0.1s linear;
+}
+#progressBar.show{opacity:1;}
+#timerDisplay{
+  position:fixed;top:16px;left:50%;transform:translateX(-50%);
+  font-size:clamp(32px,7vw,64px);font-weight:900;color:#fff;
+  text-shadow:0 2px 12px rgba(0,0,0,0.5);
+  opacity:0;z-index:22;pointer-events:none;
+  transition:color 0.3s;
+}
+#timerDisplay.show{opacity:1;}
+#scoreBox{position:fixed;top:16px;right:16px;background:rgba(0,0,0,0.6);border:2px solid rgba(255,255,255,0.25);border-radius:14px;padding:8px 18px;color:#fff;font-size:clamp(13px,2.5vw,18px);font-weight:700;text-align:center;opacity:0;z-index:20;}
+#scoreBox.show{opacity:1;}
+#scoreNum{font-size:clamp(22px,5vw,36px);display:block;color:#ffd700;}
+#successFlash{position:fixed;inset:0;pointer-events:none;z-index:30;opacity:0;transition:opacity 0.15s;}
+#successFlash.show{opacity:0.35;}
+#bigMsg{position:fixed;top:42%;left:50%;transform:translate(-50%,-50%);font-size:clamp(52px,16vw,130px);font-weight:900;color:#fff;pointer-events:none;z-index:35;opacity:0;transition:opacity 0.2s;text-align:center;text-shadow:0 4px 20px rgba(0,0,0,0.5);}
+#bigMsg.show{opacity:1;}
+#detectBar{
+  position:fixed;right:20px;top:50%;transform:translateY(-50%);
+  width:clamp(50px,6vw,80px);height:clamp(200px,40vh,400px);
+  background:rgba(255,255,255,0.12);border-radius:40px;overflow:hidden;
+  opacity:0;z-index:22;border:2px solid rgba(255,255,255,0.2);
+  display:flex;flex-direction:column;justify-content:flex-end;
+}
+#detectBar.show{opacity:1;}
+#detectFill{
+  width:100%;height:0%;border-radius:40px;
+  transition:height 0.12s;
+}
+#detectLabel{
+  position:fixed;right:20px;top:calc(50% - clamp(100px,20vh,200px) - 40px);
+  transform:translateX(0);
+  color:rgba(255,255,255,0.7);font-size:12px;font-weight:700;
+  text-align:center;width:clamp(50px,6vw,80px);
+  opacity:0;z-index:22;
+}
+#detectLabel.show{opacity:1;}
+#teacherCorner{position:fixed;bottom:18px;right:18px;background:rgba(0,0,0,0.55);border:1.5px solid rgba(255,255,255,0.2);border-radius:50px;color:rgba(255,255,255,0.5);font-size:12px;padding:7px 14px;cursor:pointer;z-index:40;}
+#teacherModal{position:fixed;inset:0;background:rgba(0,0,0,0.88);display:none;align-items:center;justify-content:center;z-index:50;}
+#teacherModal.show{display:flex;}
+#teacherPanel{background:#1a1a2e;border:1px solid rgba(255,255,255,0.15);border-radius:20px;padding:28px;width:min(420px,92vw);color:#fff;max-height:90vh;overflow-y:auto;}
+#teacherPanel h2{font-size:18px;margin-bottom:18px;color:#ffd700;}
+.t-label{font-size:13px;color:rgba(255,255,255,0.55);margin-bottom:6px;}
+#colorGrid{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:16px;}
+.color-card{display:flex;align-items:center;gap:8px;background:rgba(255,255,255,0.07);border-radius:12px;padding:8px 12px;font-size:14px;color:#fff;}
+.color-dot{width:24px;height:24px;border-radius:50%;border:2px solid rgba(255,255,255,0.3);flex-shrink:0;}
+.color-del{color:rgba(255,100,100,0.8);cursor:pointer;font-size:18px;margin-left:4px;font-weight:700;}
+#addColorRow{display:flex;gap:10px;align-items:center;margin-bottom:14px;}
+#newColorName{flex:1;padding:9px 13px;border:1px solid rgba(255,255,255,0.2);border-radius:10px;background:rgba(255,255,255,0.07);color:#fff;font-size:15px;}
+#newColorName::placeholder{color:rgba(255,255,255,0.3);}
+#newColorPicker{width:44px;height:44px;border:none;border-radius:10px;cursor:pointer;padding:2px;background:transparent;}
+#addColorBtn{padding:9px 18px;background:#ffd700;color:#333;border:none;border-radius:10px;font-size:14px;font-weight:700;cursor:pointer;}
+.t-btns{display:flex;gap:10px;}
+.t-btn{flex:1;padding:11px;border-radius:10px;border:none;font-size:15px;font-weight:700;cursor:pointer;}
+.t-btn.close{background:rgba(255,255,255,0.12);color:#fff;}
+.t-btn.start{background:#69db7c;color:#1a4a1a;}
+#pwScreen{display:flex;flex-direction:column;gap:14px;}
+#pwInput{width:100%;padding:10px;border:1px solid rgba(255,255,255,0.2);border-radius:10px;background:rgba(255,255,255,0.07);color:#fff;font-size:22px;text-align:center;letter-spacing:6px;}
+#pwBtn{width:100%;padding:11px;background:#ffd700;color:#333;border:none;border-radius:10px;font-size:16px;font-weight:700;cursor:pointer;}
+#pwError{color:#f87171;font-size:13px;text-align:center;display:none;}
+
+<style>
+#helpCard{position:fixed;inset:0;z-index:100;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,0.75);}
+#helpCard.hidden{display:none;}
+.help-box{background:linear-gradient(135deg,#1e1e3f,#2d1b4e);border:1px solid rgba(255,255,255,0.2);border-radius:24px;padding:32px;width:min(440px,88vw);color:#fff;text-align:center;}
+.help-box h2{font-size:clamp(22px,5vw,32px);font-weight:900;margin-bottom:8px;}
+.help-box .sub{font-size:clamp(13px,2.5vw,17px);color:rgba(255,255,255,0.6);margin-bottom:20px;}
+.help-steps{display:flex;flex-direction:column;gap:10px;margin-bottom:24px;text-align:left;}
+.help-step{display:flex;align-items:flex-start;gap:12px;background:rgba(255,255,255,0.07);border-radius:12px;padding:10px 14px;}
+.help-step .num{background:#ffd700;color:#333;border-radius:50%;width:24px;height:24px;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:800;flex-shrink:0;margin-top:1px;}
+.help-step .txt{font-size:clamp(13px,2.5vw,16px);line-height:1.5;}
+#helpStartBtn{width:100%;padding:14px;background:#ffd700;color:#333;border:none;border-radius:50px;font-size:clamp(16px,3vw,20px);font-weight:800;cursor:pointer;transition:transform 0.15s;}
+#helpStartBtn:active{transform:scale(0.96);}
+</style>
+</style>
+</head>
+<body>
+
+<div id="helpCard">
+  <div class="help-box">
+    <h2>🌈 색깔 찾기 미션</h2>
+    <div class="sub">화면에 그 색깔 물건을 보여줘요!</div>
+    <div class="help-steps">
+      <div class="help-step"><div class="num">1</div><div class="txt">화면 위에 찾아야 할 <b>색깔</b>이 나타나요</div></div>
+      <div class="help-step"><div class="num">2</div><div class="txt">교실에서 그 색 물건을 찾아 카메라에 <b>가까이 보여주세요</b> 📦</div></div>
+      <div class="help-step"><div class="num">3</div><div class="txt">하단 게이지가 가득 차면 성공! 🎉 여러 명이 함께 할 수 있어요</div></div>
+      <div class="help-step"><div class="num">4</div><div class="txt">시간 안에 못 찾으면 다음 색깔로 넘어가요 ⏰</div></div>
+    </div>
+    <button id="helpStartBtn" onclick="document.getElementById('helpCard').classList.add('hidden')">시작하기 ▶</button>
+  </div>
+</div>
+<video id="camVideo" autoplay playsinline muted></video>
+<canvas id="gameCanvas"></canvas>
+<canvas id="motionCanvas" style="display:none;"></canvas>
+<a id="backToMain" href="../index.html">← 메인</a>
+<div id="missionBox">
+  <div id="missionLabel">찾아라!</div>
+  <div id="colorSwatch"></div>
+  <div id="colorName">빨강</div>
+</div>
+<div id="progressBar" style="transform:scaleX(1);transform-origin:left;"></div>
+<div id="scoreBox"><span id="scoreNum">0</span><span style="font-size:13px;color:rgba(255,255,255,0.65);">개 성공</span></div>
+<div id="detectLabel">색 감지</div>
+<div id="detectBar"><div id="detectFill"></div></div>
+<div id="timerDisplay">10</div>
+<div id="successFlash"></div>
+<div id="bigMsg"></div>
+<div id="startScreen">
+  <div id="startTitle">🎨 색깔 찾기 미션<span>화면에 그 색깔을 보여줘요!</span></div>
+  <button id="bigStartBtn" onclick="startGame()"><span id="bigStartBtnIcon">🌈</span><span>시작!</span></button>
+</div>
+<button id="teacherCorner" onclick="openTeacher()">🔐 선생님</button>
+<div id="teacherModal">
+  <div id="teacherPanel">
+    <h2>🔐 선생님 모드</h2>
+    <div id="pwScreen">
+      <div class="t-label">비밀번호</div>
+      <input id="pwInput" type="password" placeholder="••••" maxlength="4">
+      <div id="pwError">비밀번호가 틀렸어요</div>
+      <button id="pwBtn" onclick="checkPw()">확인</button>
+    </div>
+    <div id="settingsScreen" style="display:none">
+      <div class="t-label">등록된 색깔</div>
+      <div id="colorGrid"></div>
+      <div class="t-label">색깔 추가</div>
+      <div id="addColorRow">
+        <input id="newColorName" placeholder="색깔 이름" maxlength="6">
+        <input id="newColorPicker" type="color" value="#87ceeb">
+        <button id="addColorBtn" onclick="addColor()">추가</button>
+      </div>
+      <div class="t-label" style="margin-bottom:10px;">미션 제한시간</div>
+      <div style="display:flex;align-items:center;gap:12px;margin-bottom:16px;">
+        <input type="range" id="timerSlider" min="5" max="30" value="10" step="1" style="flex:1;">
+        <span id="timerVal" style="color:#ffd700;font-weight:700;min-width:40px;">10초</span>
+      </div>
+      <div class="t-btns">
+        <button class="t-btn close" onclick="closeTeacher()">닫기</button>
+        <button class="t-btn start" onclick="closeTeacher();startGame()">시작!</button>
+      </div>
+    </div>
+  </div>
+</div>
+<script>
+const PW=localStorage.getItem('mainPw')||'1234';
+const canvas=document.getElementById('gameCanvas');
+const ctx=canvas.getContext('2d');
+const video=document.getElementById('camVideo');
+const mCanvas=document.getElementById('motionCanvas');
+const mCtx=mCanvas.getContext('2d',{willReadFrequently:true});
+mCanvas.width=120;mCanvas.height=90;
+let W,H;
+function resize(){W=canvas.width=window.innerWidth;H=canvas.height=window.innerHeight;}
+resize();window.addEventListener('resize',resize);
+
+const DEFAULT_COLORS=[{name:'빨강',hex:'#e03131'},{name:'주황',hex:'#f76707'},{name:'노랑',hex:'#f9c74f'},{name:'초록',hex:'#2f9e44'},{name:'파랑',hex:'#1971c2'},{name:'보라',hex:'#7048e8'},{name:'분홍',hex:'#e64980'},{name:'하늘',hex:'#4dabf7'}];
+let colors=JSON.parse(localStorage.getItem('colorMissionColors')||'null')||[...DEFAULT_COLORS];
+let missionDuration=parseInt(localStorage.getItem('colorMissionTimer')||'10');
+let cameraReady=false,gameActive=false,score=0,currentColor=null,missionTimer=0,missionMax=600,successCooldown=0,particles=[];
+
+document.getElementById('timerSlider').addEventListener('input',function(){missionDuration=parseInt(this.value);document.getElementById('timerVal').textContent=missionDuration+'초';localStorage.setItem('colorMissionTimer',missionDuration);});
+function hexToRgb(hex){return{r:parseInt(hex.slice(1,3),16),g:parseInt(hex.slice(3,5),16),b:parseInt(hex.slice(5,7),16)};}
+function detectColorRatio(){
+  if(!cameraReady||!currentColor||video.readyState<2)return 0;
+  mCtx.drawImage(video,0,0,120,90);
+  const data=mCtx.getImageData(0,0,120,90).data;
+  const t=hexToRgb(currentColor.hex);let hits=0;
+  for(let i=0;i<data.length;i+=4){const d=Math.sqrt((data[i]-t.r)**2+(data[i+1]-t.g)**2+(data[i+2]-t.b)**2);if(d<90)hits++;}
+  return hits/(120*90);
+}
+function pickNextColor(){let next;do{next=colors[Math.floor(Math.random()*colors.length)];}while(colors.length>1&&next===currentColor);currentColor=next;missionTimer=0;missionMax=missionDuration*60;document.getElementById('colorSwatch').style.background=currentColor.hex;document.getElementById('colorName').textContent=currentColor.name;document.getElementById('successFlash').style.background=currentColor.hex;document.getElementById('detectFill').style.background=currentColor.hex;}
+function startGame(){if(colors.length===0){alert('색깔을 먼저 추가해주세요!');return;}score=0;gameActive=true;document.getElementById('startScreen').classList.add('hidden');document.getElementById('missionBox').classList.add('show');document.getElementById('scoreBox').classList.add('show');document.getElementById('detectBar').classList.add('show');document.getElementById('progressBar').classList.add('show');document.getElementById('scoreNum').textContent='0';pickNextColor();}
+function onSuccess(){score++;document.getElementById('scoreNum').textContent=score;successCooldown=90;showBigMsg('🎉 찾았다!');document.getElementById('successFlash').classList.add('show');setTimeout(()=>document.getElementById('successFlash').classList.remove('show'),300);spawnParticles();setTimeout(()=>{hideBigMsg();pickNextColor();},1200);}
+function onTimeout(){showBigMsg('⏰ 다음!');setTimeout(()=>{hideBigMsg();pickNextColor();},900);}
+function showBigMsg(t){const el=document.getElementById('bigMsg');el.textContent=t;el.classList.add('show');}
+function hideBigMsg(){document.getElementById('bigMsg').classList.remove('show');}
+function spawnParticles(){for(let i=0;i<50;i++){const a=Math.random()*Math.PI*2,s=4+Math.random()*8;particles.push({x:W/2,y:H/2,vx:Math.cos(a)*s,vy:Math.sin(a)*s-3,life:1,decay:0.02,size:6+Math.random()*8,color:currentColor?currentColor.hex:'#ffd700'});}}
+
+function loop(){
+  ctx.clearRect(0,0,W,H);
+  if(gameActive&&currentColor&&successCooldown===0){
+    const ratio=detectColorRatio();
+    document.getElementById('detectFill').style.height=(Math.min(ratio/0.08,1)*100)+'%';
+    if(ratio>0.08){onSuccess();successCooldown=90;}
+    missionTimer++;
+    if(missionTimer>=missionMax)onTimeout();
+    const rem=1-missionTimer/missionMax;
+    const bar=document.getElementById('progressBar');
+    bar.style.transform=`scaleX(${rem})`;
+    const secLeft=Math.ceil((missionMax-missionTimer)/60);
+    const td=document.getElementById('timerDisplay');
+    td.textContent=secLeft;
+    td.style.color=rem<0.3?'#f87171':rem<0.6?'#ffd700':'#fff';
+  }
+  if(successCooldown>0)successCooldown--;
+  particles=particles.filter(p=>p.life>0);
+  particles.forEach(p=>{p.x+=p.vx;p.y+=p.vy;p.vy+=0.15;p.life-=p.decay;ctx.save();ctx.globalAlpha=p.life;ctx.fillStyle=p.color;ctx.beginPath();ctx.arc(p.x,p.y,p.size,0,Math.PI*2);ctx.fill();ctx.restore();});
+  requestAnimationFrame(loop);
+}
+
+navigator.mediaDevices.getUserMedia({video:{facingMode:'user'}})
+  .then(stream=>{video.srcObject=stream;video.play();video.onloadedmetadata=()=>{cameraReady=true;};})
+  .catch(()=>{});
+
+function openTeacher(){document.getElementById('teacherModal').classList.add('show');document.getElementById('pwScreen').style.display='flex';document.getElementById('settingsScreen').style.display='none';document.getElementById('pwInput').value='';document.getElementById('pwError').style.display='none';}
+function checkPw(){if(document.getElementById('pwInput').value===PW){document.getElementById('pwScreen').style.display='none';document.getElementById('settingsScreen').style.display='block';document.getElementById('timerSlider').value=missionDuration;document.getElementById('timerVal').textContent=missionDuration+'초';renderColorGrid();}else document.getElementById('pwError').style.display='block';}
+document.getElementById('pwInput').addEventListener('keydown',e=>{if(e.key==='Enter')checkPw();});
+function closeTeacher(){document.getElementById('teacherModal').classList.remove('show');}
+function renderColorGrid(){document.getElementById('colorGrid').innerHTML=colors.map((c,i)=>`<div class="color-card"><div class="color-dot" style="background:${c.hex}"></div><span>${c.name}</span><span class="color-del" onclick="removeColor(${i})">×</span></div>`).join('');}
+function addColor(){const name=document.getElementById('newColorName').value.trim();const hex=document.getElementById('newColorPicker').value;if(!name)return;colors.push({name,hex});localStorage.setItem('colorMissionColors',JSON.stringify(colors));document.getElementById('newColorName').value='';renderColorGrid();}
+function removeColor(i){colors.splice(i,1);localStorage.setItem('colorMissionColors',JSON.stringify(colors));renderColorGrid();}
+loop();
+</script>
+</body>
+</html>

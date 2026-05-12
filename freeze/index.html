@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>🧊 얼음 땡</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box;}
+body{font-family:"Noto Sans KR",sans-serif;background:#000;overflow:hidden;user-select:none;}
+#camVideo{
+  position:fixed;inset:0;width:100%;height:100%;
+  object-fit:cover;
+  transform:scaleX(-1);
+  z-index:1;
+}
+#fxCanvas{
+  position:fixed;inset:0;width:100%;height:100%;
+  z-index:2;pointer-events:none;
+}
+#motionCanvas{display:none;}
+#backToMain{position:fixed;top:12px;left:12px;z-index:99;background:rgba(0,0,0,0.6);border:1.5px solid rgba(255,255,255,0.25);border-radius:50px;color:#fff;font-size:13px;font-weight:700;padding:8px 18px;backdrop-filter:blur(8px);text-decoration:none;display:inline-block;}
+#freezeOverlay{position:fixed;inset:0;pointer-events:none;border:0px solid #87ceeb;transition:border-width 0.3s,box-shadow 0.3s;z-index:3;}
+#freezeOverlay.active{border-width:14px;box-shadow:inset 0 0 80px rgba(135,206,235,0.35);}
+#blueOverlay{position:fixed;inset:0;background:rgba(100,160,255,0);transition:background 0.3s;z-index:2;pointer-events:none;}
+#blueOverlay.active{background:rgba(100,160,255,0.2);}
+#bigMsg{position:fixed;top:42%;left:50%;transform:translate(-50%,-50%);font-size:clamp(52px,16vw,130px);font-weight:900;color:#fff;text-shadow:0 0 40px rgba(135,206,235,0.9);pointer-events:none;z-index:10;opacity:0;transition:opacity 0.25s;text-align:center;line-height:1;}
+#bigMsg.show{opacity:1;}
+#survivalBox{position:fixed;top:16px;right:16px;background:rgba(0,0,0,0.55);border:2px solid rgba(255,255,255,0.25);border-radius:16px;padding:8px 20px;color:#fff;font-size:clamp(13px,2.5vw,18px);font-weight:700;text-align:center;line-height:1.3;opacity:0;transition:opacity 0.4s;z-index:10;}
+#survivalBox.show{opacity:1;}
+#survivalNum{font-size:clamp(24px,5vw,38px);display:block;color:#7fffb0;}
+#startScreen{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:28px;z-index:20;background:rgba(0,0,0,0.5);transition:opacity 0.4s;}
+#startScreen.hidden{opacity:0;pointer-events:none;}
+#playerRow{display:flex;align-items:center;gap:14px;}
+.p-label{color:rgba(255,255,255,0.8);font-size:clamp(16px,3vw,22px);font-weight:600;}
+#countInput{background:rgba(255,255,255,0.15);border:2px solid rgba(255,255,255,0.3);border-radius:50px;padding:10px 20px;color:#fff;font-size:clamp(20px,4vw,30px);font-weight:800;width:100px;text-align:center;}
+#bigStartBtn{width:clamp(180px,35vw,280px);height:clamp(180px,35vw,280px);border-radius:50%;border:none;background:radial-gradient(circle at 35% 35%,#6ee7b7,#059669);color:#fff;font-size:clamp(18px,4vw,28px);font-weight:900;cursor:pointer;box-shadow:0 0 60px rgba(5,150,105,0.6);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;line-height:1.2;}
+#bigStartBtn:active{transform:scale(0.93);}
+#bigStartBtnIcon{font-size:clamp(40px,8vw,64px);}
+#cornerBtn{position:fixed;top:14px;left:110px;padding:10px 20px;border-radius:50px;border:none;font-size:clamp(13px,2.5vw,17px);font-weight:800;cursor:pointer;z-index:20;opacity:0;pointer-events:none;}
+#cornerBtn.show{opacity:1;pointer-events:auto;}
+#cornerBtn.music{background:#4ade80;color:#14532d;}
+#cornerBtn.freeze{background:#60a5fa;color:#1e3a5f;}
+#resetCorner{position:fixed;top:14px;right:14px;padding:10px 20px;border-radius:50px;border:none;font-size:clamp(12px,2vw,15px);font-weight:700;background:rgba(255,255,255,0.15);color:rgba(255,255,255,0.8);cursor:pointer;z-index:20;opacity:0;pointer-events:none;}
+#resetCorner.show{opacity:1;pointer-events:auto;}
+#camStatus{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);color:rgba(255,255,255,0.5);font-size:13px;z-index:20;}
+#resultPanel{position:fixed;inset:0;background:rgba(0,0,10,0.88);display:none;flex-direction:column;align-items:center;justify-content:center;z-index:50;gap:22px;}
+#resultPanel.show{display:flex;}
+#resultTitle{font-size:clamp(30px,9vw,64px);font-weight:900;color:#ffd700;text-align:center;}
+#resultSub{font-size:clamp(16px,4vw,26px);color:#fff;text-align:center;line-height:1.7;}
+#resultAgain{margin-top:8px;padding:14px 44px;background:#ffd700;color:#333;border:none;border-radius:50px;font-size:clamp(16px,3vw,22px);font-weight:800;cursor:pointer;}
+#noCamMsg{position:fixed;inset:0;display:none;align-items:center;justify-content:center;flex-direction:column;gap:16px;background:#0d0d1a;z-index:5;color:#fff;text-align:center;padding:20px;}
+#noCamMsg h2{font-size:24px;}
+#noCamMsg p{color:rgba(255,255,255,0.6);font-size:15px;}
+
+<style>
+#helpCard{position:fixed;inset:0;z-index:999;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,0.75);}
+#helpCard.hidden{display:none;}
+.help-box{background:linear-gradient(135deg,#1e1e3f,#2d1b4e);border:1px solid rgba(255,255,255,0.2);border-radius:24px;padding:32px;width:min(440px,88vw);color:#fff;text-align:center;}
+.help-box h2{font-size:clamp(22px,5vw,32px);font-weight:900;margin-bottom:8px;}
+.help-box .sub{font-size:clamp(13px,2.5vw,17px);color:rgba(255,255,255,0.6);margin-bottom:20px;}
+.help-steps{display:flex;flex-direction:column;gap:10px;margin-bottom:24px;text-align:left;}
+.help-step{display:flex;align-items:flex-start;gap:12px;background:rgba(255,255,255,0.07);border-radius:12px;padding:10px 14px;}
+.help-step .num{background:#ffd700;color:#333;border-radius:50%;width:24px;height:24px;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:800;flex-shrink:0;margin-top:1px;}
+.help-step .txt{font-size:clamp(13px,2.5vw,16px);line-height:1.5;}
+#helpStartBtn{width:100%;padding:14px;background:#ffd700;color:#333;border:none;border-radius:50px;font-size:clamp(16px,3vw,20px);font-weight:800;cursor:pointer;transition:transform 0.15s;}
+#helpStartBtn:active{transform:scale(0.96);}
+</style>
+</style>
+</head>
+<body>
+
+<div id="helpCard">
+  <div class="help-box">
+    <h2>🧊 얼음 땡</h2>
+    <div class="sub">음악이 멈추면 얼음처럼 멈춰요!</div>
+    <div class="help-steps">
+      <div class="help-step"><div class="num">1</div><div class="txt">참여 인원 수를 입력하고 <b>음악 시작!</b> 버튼을 눌러요</div></div>
+      <div class="help-step"><div class="num">2</div><div class="txt">🎵 음악이 나오면 신나게 춤춰요!</div></div>
+      <div class="help-step"><div class="num">3</div><div class="txt">선생님이 <b>🧊 얼음!</b> 버튼을 누르면 모두 멈춰야 해요</div></div>
+      <div class="help-step"><div class="num">4</div><div class="txt">움직이면 생존자가 1명 줄어요! 마지막까지 버텨요 💪</div></div>
+    </div>
+    <button id="helpStartBtn" onclick="document.getElementById('helpCard').classList.add('hidden')">시작하기 ▶</button>
+  </div>
+</div>
+<video id="camVideo" autoplay playsinline muted></video>
+<canvas id="fxCanvas"></canvas>
+<canvas id="motionCanvas"></canvas>
+<div id="noCamMsg"><h2>📷 카메라를 연결해주세요</h2><p>카메라 권한을 허용하면 바로 시작돼요!</p></div>
+<a id="backToMain" href="../index.html">← 메인</a>
+<div id="freezeOverlay"></div>
+<div id="blueOverlay"></div>
+<div id="bigMsg"></div>
+<div id="survivalBox"><span id="survivalNum">10</span><span style="font-size:13px;color:rgba(255,255,255,0.65);">명 생존</span></div>
+<div id="startScreen">
+  <div id="playerRow">
+    <span class="p-label">참여 인원</span>
+    <input id="countInput" type="number" min="1" max="60" value="10">
+    <span class="p-label">명</span>
+  </div>
+  <button id="bigStartBtn" onclick="startGame()">
+    <span id="bigStartBtnIcon">🎵</span>
+    <span>음악 시작!</span>
+  </button>
+</div>
+<button id="cornerBtn" class="music" onclick="toggleFreeze()">🧊 얼음!</button>
+<button id="resetCorner" onclick="resetGame()">↺ 처음</button>
+<div id="camStatus">카메라 연결 중...</div>
+<div id="resultPanel">
+  <div id="resultTitle">🏆 게임 끝!</div>
+  <div id="resultSub"></div>
+  <button id="resultAgain" onclick="resetGame()">다시 하기!</button>
+</div>
+<script>
+const fx=document.getElementById('fxCanvas');
+const ctx=fx.getContext('2d');
+const video=document.getElementById('camVideo');
+const mCanvas=document.getElementById('motionCanvas');
+const mCtx=mCanvas.getContext('2d',{willReadFrequently:true});
+let W,H;
+function resize(){W=fx.width=window.innerWidth;H=fx.height=window.innerHeight;mCanvas.width=80;mCanvas.height=60;}
+resize();window.addEventListener('resize',resize);
+
+let isPlaying=false,isFrozen=false,prevFrame=null,cameraReady=false;
+let totalPlayers=10,survivors=10,motionCooldown=0,motionDebounce=0;
+let snowflakes=[],particles=[],motionBlobs=[];
+let roundCount=0,gameStarted=false,audioCtx=null,musicInterval=null;
+
+// 카메라 연결
+navigator.mediaDevices.getUserMedia({video:{facingMode:'user',width:{ideal:1280},height:{ideal:720}}})
+  .then(stream=>{
+    video.srcObject=stream;
+    video.onloadedmetadata=()=>{
+      video.play();
+      cameraReady=true;
+      document.getElementById('camStatus').textContent='✓ 카메라 연결됨';
+      setTimeout(()=>document.getElementById('camStatus').style.opacity='0',2000);
+    };
+  })
+  .catch(()=>{
+    document.getElementById('noCamMsg').style.display='flex';
+    document.getElementById('camStatus').textContent='카메라 없이 진행';
+  });
+
+function getAudio(){if(!audioCtx)audioCtx=new(window.AudioContext||window.webkitAudioContext)();return audioCtx;}
+function playNote(freq,time,dur){const ac=getAudio();const osc=ac.createOscillator();const gain=ac.createGain();osc.connect(gain);gain.connect(ac.destination);osc.frequency.value=freq;osc.type='sine';gain.gain.setValueAtTime(0.1,time);gain.gain.exponentialRampToValueAtTime(0.001,time+dur);osc.start(time);osc.stop(time+dur+0.05);}
+function startMusic(){const ac=getAudio();const mel=[523,587,659,698,784,698,659,587,523,494,440,392,440,494,523,523];let b=0;musicInterval=setInterval(()=>{const now=ac.currentTime;playNote(mel[b%mel.length],now,0.22);if(b%2===0)playNote(mel[(b+4)%mel.length]*0.5,now,0.16);b++;},280);}
+function stopMusic(){if(musicInterval){clearInterval(musicInterval);musicInterval=null;}}
+
+function startGame(){
+  totalPlayers=parseInt(document.getElementById('countInput').value)||10;
+  survivors=totalPlayers;gameStarted=true;isPlaying=true;isFrozen=false;roundCount=0;
+  updateSurvival();
+  document.getElementById('startScreen').classList.add('hidden');
+  document.getElementById('survivalBox').classList.add('show');
+  document.getElementById('cornerBtn').classList.add('show');
+  document.getElementById('resetCorner').classList.add('show');
+  setCornerFreeze();startMusic();prevFrame=null;motionCooldown=80;snowflakes=[];
+}
+function setCornerFreeze(){const btn=document.getElementById('cornerBtn');btn.textContent='🧊 얼음!';btn.className='cornerBtn show freeze';}
+function setCornerMusic(){const btn=document.getElementById('cornerBtn');btn.textContent='🎵 음악';btn.className='cornerBtn show music';}
+function toggleFreeze(){
+  if(!gameStarted)return;
+  if(isPlaying){
+    isPlaying=false;isFrozen=true;roundCount++;
+    stopMusic();setCornerMusic();
+    document.getElementById('freezeOverlay').classList.add('active');
+    document.getElementById('blueOverlay').classList.add('active');
+    showBigMsg('🧊 얼음!');setTimeout(hideBigMsg,1600);
+    spawnSnowflakes();prevFrame=null;motionCooldown=90;motionDebounce=0;
+  }else{
+    isPlaying=true;isFrozen=false;
+    startMusic();setCornerFreeze();
+    document.getElementById('freezeOverlay').classList.remove('active');
+    document.getElementById('blueOverlay').classList.remove('active');
+    showBigMsg('🎵 춤춰요!');setTimeout(hideBigMsg,1200);
+    snowflakes=[];prevFrame=null;motionCooldown=70;
+  }
+}
+function showBigMsg(t){const el=document.getElementById('bigMsg');el.textContent=t;el.classList.add('show');}
+function hideBigMsg(){document.getElementById('bigMsg').classList.remove('show');}
+function spawnSnowflakes(){for(let i=0;i<70;i++)snowflakes.push({x:Math.random()*W,y:-30,size:4+Math.random()*9,speed:1.2+Math.random()*2.2,drift:(Math.random()-0.5)*0.9,opacity:0.35+Math.random()*0.55,angle:Math.random()*Math.PI*2,spin:(Math.random()-0.5)*0.04});}
+function updateSurvival(){document.getElementById('survivalNum').textContent=survivors;if(survivors<=0)showResult();}
+function showResult(){gameStarted=false;isPlaying=false;isFrozen=false;stopMusic();document.getElementById('resultSub').innerHTML=`총 <b style="color:#ffd700">${roundCount}</b>번의 얼음 판정<br>최종 생존자 <b style="color:#7fffb0">${survivors}</b>명 / ${totalPlayers}명`;document.getElementById('resultPanel').classList.add('show');}
+function resetGame(){document.getElementById('resultPanel').classList.remove('show');document.getElementById('startScreen').classList.remove('hidden');document.getElementById('survivalBox').classList.remove('show');document.getElementById('cornerBtn').classList.remove('show');document.getElementById('resetCorner').classList.remove('show');document.getElementById('freezeOverlay').classList.remove('active');document.getElementById('blueOverlay').classList.remove('active');hideBigMsg();isPlaying=false;isFrozen=false;gameStarted=false;survivors=0;roundCount=0;stopMusic();snowflakes=[];particles=[];motionBlobs=[];prevFrame=null;}
+
+function detectMotion(){
+  if(!cameraReady||!isFrozen||motionCooldown>0||video.readyState<2)return false;
+  mCtx.drawImage(video,0,0,80,60);
+  const cur=mCtx.getImageData(0,0,80,60).data;
+  if(!prevFrame){prevFrame=new Uint8ClampedArray(cur);return false;}
+  let diff=0;const spots=[];
+  for(let i=0;i<cur.length;i+=4){const d=Math.abs(cur[i]-prevFrame[i])+Math.abs(cur[i+1]-prevFrame[i+1])+Math.abs(cur[i+2]-prevFrame[i+2]);if(d>58){diff++;const px=(i/4)%80,py=Math.floor((i/4)/80);spots.push({x:(1-px/80)*W,y:(py/60)*H});}}
+  prevFrame=new Uint8ClampedArray(cur);
+  if(diff>150&&spots.length>0){const cx=spots.reduce((s,p)=>s+p.x,0)/spots.length;const cy=spots.reduce((s,p)=>s+p.y,0)/spots.length;motionBlobs.push({x:cx,y:cy,life:1,r:65});spawnMotionParticles(cx,cy);return true;}
+  return false;
+}
+function spawnMotionParticles(x,y){for(let i=0;i<22;i++){const a=Math.random()*Math.PI*2,s=3+Math.random()*5;particles.push({x,y,vx:Math.cos(a)*s,vy:Math.sin(a)*s-2,life:1,decay:0.028,size:5+Math.random()*6,color:'#f87171'});}}
+
+function drawSnowflake(sf){ctx.save();ctx.translate(sf.x,sf.y);ctx.rotate(sf.angle);ctx.globalAlpha=sf.opacity;ctx.strokeStyle='#a8d8f0';ctx.lineWidth=1.5;for(let i=0;i<6;i++){ctx.rotate(Math.PI/3);ctx.beginPath();ctx.moveTo(0,0);ctx.lineTo(sf.size,0);ctx.moveTo(sf.size*0.5,-sf.size*0.25);ctx.lineTo(sf.size*0.5,sf.size*0.25);ctx.stroke();}ctx.restore();}
+function drawMotionBlob(b){ctx.save();ctx.globalAlpha=b.life*0.65;ctx.strokeStyle='#f87171';ctx.lineWidth=4;ctx.beginPath();ctx.arc(b.x,b.y,b.r*(2-b.life),0,Math.PI*2);ctx.stroke();ctx.globalAlpha=b.life*0.25;ctx.fillStyle='#f87171';ctx.beginPath();ctx.arc(b.x,b.y,b.r*0.5,0,Math.PI*2);ctx.fill();ctx.globalAlpha=Math.min(1,b.life*1.5);ctx.fillStyle='#fff';ctx.font='bold 28px sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText('땡!',b.x,b.y);ctx.restore();}
+
+function loop(){
+  ctx.clearRect(0,0,W,H);
+  if(motionCooldown>0)motionCooldown--;
+  if(isFrozen){
+    snowflakes.forEach(sf=>{sf.y+=sf.speed;sf.x+=sf.drift;sf.angle+=sf.spin;if(sf.y>H+20){sf.y=-20;sf.x=Math.random()*W;}drawSnowflake(sf);});
+    if(snowflakes.length<50&&Math.random()<0.25)spawnSnowflakes();
+    if(motionDebounce>0)motionDebounce--;
+    if(motionDebounce===0){if(detectMotion()&&survivors>0){survivors=Math.max(0,survivors-1);updateSurvival();motionDebounce=120;showBigMsg('땡! 🚫');setTimeout(hideBigMsg,900);}}
+  }
+  if(isPlaying&&Math.random()<0.018){const cols=['#ffd700','#ff9eb5','#7fffb0','#87ceeb','#dda0dd'];particles.push({x:Math.random()*W,y:H,vx:(Math.random()-0.5)*3,vy:-4-Math.random()*5,life:1,decay:0.009,size:4+Math.random()*5,color:cols[Math.floor(Math.random()*cols.length)]});}
+  motionBlobs=motionBlobs.filter(b=>b.life>0);motionBlobs.forEach(b=>{b.life-=0.022;drawMotionBlob(b);});
+  particles=particles.filter(p=>p.life>0);particles.forEach(p=>{p.x+=p.vx;p.y+=p.vy;p.vy+=0.13;p.life-=p.decay;ctx.save();ctx.globalAlpha=p.life;ctx.fillStyle=p.color;ctx.beginPath();ctx.arc(p.x,p.y,p.size,0,Math.PI*2);ctx.fill();ctx.restore();});
+  requestAnimationFrame(loop);
+}
+loop();
+</script>
+</body>
+</html>
